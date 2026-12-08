@@ -25,6 +25,7 @@ export const transferBytes = (path, value) =>
 export function createStore(host = globalThis) {
   let data = defaults(host.Player?.MemberNumber, gameLanguage(host));
   let loaded = false;
+  let loadError = null;
   const listeners = new Set();
   const notify = () => listeners.forEach((fn) => fn(data));
   const encode = (value) => host.LZString.compressToBase64(JSON.stringify(value));
@@ -133,32 +134,25 @@ export function createStore(host = globalThis) {
     get loaded() {
       return loaded;
     },
+    get loadError() {
+      return loadError;
+    },
     subscribe(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
     },
     load() {
-      const raw = host.Player?.ExtensionSettings?.[ID];
-      if (raw) {
-        // Never silently overwrite an unreadable existing profile with defaults.
-        data = read(raw);
-        if (data.starterVersion < 1) {
-          if (data.personas.length === 1 && data.personas[0].rules.length === 0) {
-            data.personas[0].rules = starterPersona(
-              data.personas[0].name,
-              host.Player?.MemberNumber,
-              gameLanguage(host),
-            ).rules;
-            if (
-              Number.isSafeInteger(host.Player?.MemberNumber) &&
-              !data.personas[0].blackList.includes(host.Player.MemberNumber)
-            )
-              data.personas[0].blackList.push(host.Player.MemberNumber);
-          }
-          data.starterVersion = 1;
-          persist(data);
-        }
-      } else data = defaults(host.Player?.MemberNumber, gameLanguage(host));
+      // A failed load leaves the store unloaded and on defaults, never on a previous account's data.
+      loaded = false;
+      loadError = null;
+      try {
+        readProfile();
+      } catch (error) {
+        loadError = error;
+        data = defaults(host.Player?.MemberNumber, gameLanguage(host));
+        notify();
+        throw error;
+      }
       loaded = true;
       notify();
     },
@@ -175,4 +169,28 @@ export function createStore(host = globalThis) {
       return data.personas.find((p) => p.id === data.activePersona);
     },
   };
+
+  function readProfile() {
+    const raw = host.Player?.ExtensionSettings?.[ID];
+    if (raw) {
+      // Never silently overwrite an unreadable existing profile with defaults.
+      data = read(raw);
+      if (data.starterVersion < 1) {
+        if (data.personas.length === 1 && data.personas[0].rules.length === 0) {
+          data.personas[0].rules = starterPersona(
+            data.personas[0].name,
+            host.Player?.MemberNumber,
+            gameLanguage(host),
+          ).rules;
+          if (
+            Number.isSafeInteger(host.Player?.MemberNumber) &&
+            !data.personas[0].blackList.includes(host.Player.MemberNumber)
+          )
+            data.personas[0].blackList.push(host.Player.MemberNumber);
+        }
+        data.starterVersion = 1;
+        persist(data);
+      }
+    } else data = defaults(host.Player?.MemberNumber, gameLanguage(host));
+  }
 }
