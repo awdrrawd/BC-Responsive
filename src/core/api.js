@@ -84,7 +84,9 @@ export function createAPI(namespace, store, host = globalThis) {
             next.mouth = false;
             next.expressions = false;
           }
-        } catch {
+        } catch (error) {
+          // Fail closed (we keep control), but never hide why a consumer threw.
+          console.warn(ID, `consumer "${name}" threw while negotiating ownership`, error);
           next.mouth = false;
           next.expressions = false;
         }

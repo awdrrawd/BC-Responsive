@@ -47,8 +47,9 @@ export function initI18n(host = globalThis) {
         callbacks.forEach((fn) => {
           try {
             fn(next);
-          } catch {
-            /* isolated subscriber */
+          } catch (error) {
+            // One subscriber must not break the others, but its failure should stay visible.
+            console.warn('Responsive_Liko language subscriber failed', error);
           }
         });
       }

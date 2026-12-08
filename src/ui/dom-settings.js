@@ -597,7 +597,8 @@ export function installSettings({ store, t, host = globalThis }) {
           } catch (error) {
             wardrobePending = false;
             if (root) root.style.display = '';
-            modal.error = String(error.message);
+            console.warn('Responsive_Liko wardrobe editor', error);
+            modal.error = String(error?.message ?? error);
             render();
           }
         }),
@@ -1140,7 +1141,9 @@ export function installSettings({ store, t, host = globalThis }) {
       testAnimation.onclick = () => {
         try {
           animationPreview.play(modal);
-        } catch {
+        } catch (error) {
+          // Show the friendly message, but keep the real failure (it may not be bad user input).
+          console.warn('Responsive_Liko animation test', error);
           modal.error = t('invalidAnimation');
           render();
         }
@@ -1331,7 +1334,8 @@ export function installSettings({ store, t, host = globalThis }) {
       modal = null;
       render();
     } catch (error) {
-      modal.error = String(error.message);
+      console.warn('Responsive_Liko modal save', error);
+      modal.error = String(error?.message ?? error);
       render();
     }
   }
