@@ -340,6 +340,17 @@ export function installSettings({ store, t, host = globalThis }) {
   }
   function render() {
     if (!root) return;
+    if (!store.loaded) {
+      // Unreadable profile: keep the entry usable (exit works) without touching or overwriting the stored data.
+      const reason = esc(String(store.loadError ?? 'Settings not loaded'));
+      root.innerHTML = shell(
+        `<div class="rl-panel"><p role="status" style="padding:2em;word-break:break-word">${reason}</p></div>`,
+        '',
+      );
+      bind();
+      position();
+      return;
+    }
     if (modal?.type !== 'picker') picker.reset();
     animationPreview.clear();
     const oldRuleList = root.querySelector('.rl-rule-list');

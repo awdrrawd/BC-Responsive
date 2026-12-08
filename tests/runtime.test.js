@@ -430,3 +430,30 @@ test('removing a persona sends Settings first, then empties its key; missing blo
   assert.throws(() => createStore(broken.host).load());
   assert.equal(JSON.stringify(broken.host.Player.ExtensionSettings), before);
 });
+test('a failed load leaves the store unloaded, on defaults and keeps the stored data', () => {
+  const host = { Player: { MemberNumber: 7, ExtensionSettings: { [ID]: 'invalid' } }, LZString };
+  const store = createStore(host);
+  assert.throws(() => store.load());
+  assert.equal(store.loaded, false);
+  assert.ok(store.loadError);
+  assert.equal(host.Player.ExtensionSettings[ID], 'invalid');
+  assert.throws(() => store.update(() => {}), /not loaded/);
+  delete host.Player.ExtensionSettings[ID];
+  store.load();
+  assert.equal(store.loaded, true);
+  assert.equal(store.loadError, null);
+});
+test('an unloaded profile claims no capabilities', () => {
+  const data = defaults(),
+    namespace = {},
+    store = { data, active: data.personas[0], loaded: false };
+  data.settings.mouth = true;
+  const api = createAPI(namespace, store, {});
+  namespace.refresh = api.refresh;
+  api.setReady(true);
+  api.refresh();
+  assert.deepEqual(namespace.getState().capabilities, { mouth: false, expressions: false });
+  store.loaded = true;
+  api.refresh();
+  assert.equal(namespace.getState().capabilities.mouth, true);
+});

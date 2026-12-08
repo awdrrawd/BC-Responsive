@@ -46,24 +46,50 @@ export function start(namespace, host = globalThis) {
     coordination.refresh();
     ui?.close();
   };
+  const REQUIRED = [
+    'PreferenceRegisterExtensionSetting',
+    'ChatRoomRegisterMessageHandler',
+    'CommonDrawAppearanceBuild',
+    'ChatRoomSync',
+    'ChatRoomAddCharacterToChatRoom',
+    'ChatRoomSendChat',
+    'ServerSend',
+  ];
+  const missingFunctions = () => REQUIRED.filter((k) => typeof host[k] !== 'function');
   const ready = () =>
     host.Player?.MemberNumber !== undefined &&
-    host.Player.ExtensionSettings &&
-    [
-      'PreferenceRegisterExtensionSetting',
-      'ChatRoomRegisterMessageHandler',
-      'CommonDrawAppearanceBuild',
-      'ChatRoomSync',
-      'ChatRoomAddCharacterToChatRoom',
-    ].every((k) => typeof host[k] === 'function');
+    !!host.Player.ExtensionSettings &&
+    missingFunctions().length === 0;
+  // An unreadable profile must not stop the plugin: keep it inert but still register the settings page.
+  const loadStore = () => {
+    try {
+      store.load();
+    } catch (error) {
+      report(`Settings could not be loaded: ${error}`);
+    }
+  };
+  const waitStarted = Date.now();
+  let waitReported = false;
   function initialize() {
     if (stopped) return;
     if (!ready()) {
+      // Console only: say once what BC is still missing instead of waiting silently forever.
+      const missing = missingFunctions();
+      if (
+        !waitReported &&
+        Date.now() - waitStarted > 30_000 &&
+        (missing.length || (host.Player?.MemberNumber !== undefined && !host.Player.ExtensionSettings))
+      ) {
+        waitReported = true;
+        report(
+          `Still waiting for BC: ${[...missing, ...(host.Player?.ExtensionSettings ? [] : ['Player.ExtensionSettings'])].join(', ')}`,
+        );
+      }
       initializeTimer = setTimeout(initialize, 500);
       return;
     }
     try {
-      store.load();
+      loadStore();
       account = host.Player.MemberNumber;
       installSpeech({
         sdk,
@@ -102,7 +128,7 @@ export function start(namespace, host = globalThis) {
         reset();
         coordination.refresh();
       });
-      coordination.setReady(true);
+      coordination.setReady(store.loaded);
       coordination.refresh();
       // Detect an old LCE loading later, leaving the room, or switching accounts.
       monitorTimer = setInterval(() => {
@@ -117,9 +143,9 @@ export function start(namespace, host = globalThis) {
             coordination.setReady(false);
             coordination.refresh();
             if (ready()) {
-              store.load();
+              loadStore();
               account = host.Player.MemberNumber;
-              coordination.setReady(true);
+              coordination.setReady(store.loaded);
             }
           }
           const before = namespace.getState().capabilities;

@@ -59,10 +59,12 @@ export function createAPI(namespace, store, host = globalThis) {
     owns: (key) => capabilities[key] === true,
     refresh() {
       const settings = store.data.settings;
+      // An unreadable profile must not claim capabilities from default data.
+      const usable = ready && store.loaded !== false;
       desired = {
-        mouth: ready && settings.enabled && settings.mouth,
+        mouth: usable && settings.enabled && settings.mouth,
         expressions:
-          ready &&
+          usable &&
           settings.enabled &&
           settings.reactions &&
           !!store.active?.rules.some(
