@@ -96,9 +96,15 @@ export async function startPreview({ port = 5175, rootUrl = root, log = console.
         'Cache-Control': 'no-store',
       });
       res.end(content);
-    } catch {
+    } catch (error) {
+      // Only a missing build output means "build first"; surface anything else (permissions, I/O).
+      if (error?.code !== 'ENOENT') console.error(error);
       res.writeHead(500);
-      res.end('Build the project first: npm run build');
+      res.end(
+        error?.code === 'ENOENT'
+          ? 'Build the project first: npm run build'
+          : `Failed to read build output: ${error?.code ?? error}`,
+      );
     }
   });
   try {

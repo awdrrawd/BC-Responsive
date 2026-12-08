@@ -24,7 +24,9 @@ export function checkBCX(step, enabled, host = globalThis) {
       if (state?.inEffect && state.isEnforced) return { allowed: false, reason: `BCX: ${name}` };
     }
     return { allowed: true };
-  } catch {
+  } catch (error) {
+    // Still fail closed, but leave the real cause in the console.
+    console.warn('Responsive_Liko BCX preflight failed', error);
     return { allowed: false, reason: 'BCX preflight failed' };
   }
 }
