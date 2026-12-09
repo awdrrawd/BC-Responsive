@@ -1,6 +1,13 @@
 import { ID } from '../core/model.js';
 
-export function installEvents({ sdk, submit, mouth, reset, host = globalThis }) {
+export function installEvents({
+  sdk,
+  submit,
+  mouth,
+  reset,
+  host = globalThis,
+  report = (error, context) => console.warn(`${ID} ${context}`, error),
+}) {
   let syncing = 0,
     roomEpoch = 0;
   let leavingEvent;
@@ -49,7 +56,7 @@ export function installEvents({ sdk, submit, mouth, reset, host = globalThis }) 
           submit(event('activity', sender, { activity: metadata.ActivityName, group: metadata.GroupName }));
         }
       } catch (e) {
-        console.warn('Responsive_Liko event', e);
+        report(e, 'Event handler failed');
       }
       return false;
     },
@@ -139,7 +146,7 @@ export function installEvents({ sdk, submit, mouth, reset, host = globalThis }) 
           try {
             submit(leavingEvent);
           } catch (error) {
-            console.warn('Responsive_Liko leave event', error);
+            report(error, 'Leave event failed');
           } finally {
             sendingLeave = false;
             leavingEvent = captured;

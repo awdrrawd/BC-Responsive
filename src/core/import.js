@@ -7,14 +7,19 @@ function decode(text, lz) {
   const bytes = new TextEncoder().encode(text).byteLength;
   if (bytes > MAX_IMPORT_BYTES)
     throw new Error(`Import too large (${bytes} bytes; limit ${MAX_IMPORT_BYTES} bytes / 180 KB)`);
+  let jsonError;
   try {
     return JSON.parse(text);
-  } catch {
-    /* compressed legacy export */
+  } catch (error) {
+    jsonError = error; // not plain JSON: try the compressed legacy export, keep this as the cause if that fails too
   }
   const decoded = lz?.decompressFromBase64(text.trim());
-  if (!decoded || decoded.length > 4000000) throw new Error('Invalid import data');
-  return JSON.parse(decoded);
+  if (!decoded || decoded.length > 4000000) throw new Error('Invalid import data', { cause: jsonError });
+  try {
+    return JSON.parse(decoded);
+  } catch (error) {
+    throw new Error('Invalid import data', { cause: new AggregateError([jsonError, error]) });
+  }
 }
 function step(message) {
   if (

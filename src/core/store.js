@@ -71,8 +71,11 @@ export function createStore(host = globalThis) {
     if (isSplit(root)) {
       try {
         keyOf = new Map(decode(root.Settings).order.map((e) => [e.id, e.key]));
-      } catch {
-        /* unreadable index: allocate fresh keys */
+      } catch (error) {
+        // Without the index we cannot tell which P<n> belongs to whom; allocating from P0 again would
+        // overwrite or orphan stored personas. Refuse the save and keep the stored data untouched.
+        console.warn(`${ID} settings index unreadable; save refused`, error);
+        throw new Error('Settings index unreadable; refusing to overwrite stored personas', { cause: error });
       }
     }
     const used = new Set(next.personas.map((p) => keyOf.get(p.id)).filter(Boolean));

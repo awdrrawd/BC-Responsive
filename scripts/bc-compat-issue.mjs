@@ -88,8 +88,10 @@ function main(argv) {
       `Bondage Club functions hooked by ${project} changed or disappeared`,
       '--force',
     );
-  } catch {
-    // The label already exists or cannot be created; the issue commands below still work without it being new.
+  } catch (error) {
+    // Only an existing label is expected here; permission or validation failures must stay visible.
+    const detail = `${error.stderr ?? ''}${error.message ?? ''}`;
+    if (!/already exists/i.test(detail)) console.warn(`無法建立或更新 bc-compat label：${detail.trim()}`);
   }
   const open = JSON.parse(
     gh('issue', 'list', '--label', 'bc-compat', '--state', 'open', '--json', 'number,body', '--limit', '20'),
