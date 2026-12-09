@@ -107,8 +107,8 @@ export function loadBcFunctions(bcDir) {
           allowHashBang: true,
           locations: true,
         });
-      } catch {
-        parseErrors.push(`${relative}: ${scriptError.message}`);
+      } catch (moduleError) {
+        parseErrors.push(`${relative}: script: ${scriptError.message}; module: ${moduleError.message}`);
         continue;
       }
     }

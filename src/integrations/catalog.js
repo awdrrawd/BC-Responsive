@@ -220,30 +220,41 @@ export function bodyZones(character, host = globalThis) {
   return zones;
 }
 
+// A third-party prerequisite throwing is expected now and then; say so once per group and message, not on every query.
+const warnedPrerequisites = new Set();
+function allowedActivities(character, physical, host) {
+  const old = character.FocusGroup;
+  try {
+    character.FocusGroup = host.AssetGroupGet?.(character.AssetFamily, physical) ?? { Name: physical };
+    return Array.from(host.ActivityAllowedForGroup?.(character, physical) ?? []);
+  } catch (error) {
+    const key = `${physical}|${error?.message ?? error}`;
+    if (!warnedPrerequisites.has(key)) {
+      warnedPrerequisites.add(key);
+      console.warn(`Responsive_Liko activity prerequisite failed for ${physical}`, error);
+    }
+    return [];
+  } finally {
+    character.FocusGroup = old;
+  }
+}
+
 export function activitiesForGroup(character, group, host = globalThis) {
   if (!character || !group) return [];
   const physicalGroups = group === 'ItemHands' ? ['ItemHands', 'ItemHandheld'] : [group];
   const found = new Map();
-  for (const physical of physicalGroups) {
-    const old = character.FocusGroup;
-    try {
-      character.FocusGroup = host.AssetGroupGet?.(character.AssetFamily, physical) ?? { Name: physical };
-      for (const item of host.ActivityAllowedForGroup?.(character, physical) ?? []) {
-        const activity = item?.Activity ?? item;
-        if (!activity?.Name) continue;
-        const key = `${physical}|${activity.Name}`;
-        found.set(key, {
-          name: activity.Name,
-          group: physical,
-          label: activityLabel(activity.Name, physical, host, character),
-          searchLabels: activitySearchLabels(activity.Name, physical, host, character),
-        });
-      }
-    } catch {
-      /* a third-party prerequisite may throw while being queried */
-    } finally {
-      character.FocusGroup = old;
+  for (const physical of physicalGroups)
+    // Only the third-party query is guarded above; label building below is our own code and must not be hidden.
+    for (const item of allowedActivities(character, physical, host)) {
+      const activity = item?.Activity ?? item;
+      if (!activity?.Name) continue;
+      const key = `${physical}|${activity.Name}`;
+      found.set(key, {
+        name: activity.Name,
+        group: physical,
+        label: activityLabel(activity.Name, physical, host, character),
+        searchLabels: activitySearchLabels(activity.Name, physical, host, character),
+      });
     }
-  }
   return [...found.values()].sort((a, b) => a.label.localeCompare(b.label));
 }

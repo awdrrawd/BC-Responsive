@@ -27,9 +27,27 @@ export function start(namespace, host = globalThis) {
   let stopped = false;
   let account;
   let lastScreen;
-  const report = (message) => {
-    namespace.lastDiagnostic = String(message);
-    console.warn(ID, message);
+  // Keep the stack in lastDiagnostic (String(error) drops it); console.warn still receives the original object.
+  const describe = (value) =>
+    value instanceof Error ? value.stack || `${value.name}: ${value.message}` : String(value);
+  const report = (message, context) => {
+    namespace.lastDiagnostic = context ? `${context}: ${describe(message)}` : describe(message);
+    if (context) console.warn(ID, context, message);
+    else console.warn(ID, message);
+  };
+  // A persistent fault in the 500 ms monitor must not print a warning twice a second.
+  const MONITOR_REPEAT_MS = 30_000;
+  const monitorSeen = new Map();
+  const reportMonitor = (error) => {
+    const key = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+    const now = Date.now();
+    const entry = monitorSeen.get(key);
+    if (entry && now - entry.at < MONITOR_REPEAT_MS) {
+      entry.suppressed++;
+      return;
+    }
+    monitorSeen.set(key, { at: now, suppressed: 0 });
+    report(error, entry?.suppressed ? `Monitor (repeated ${entry.suppressed + 1}x)` : 'Monitor');
   };
   function reset() {
     scheduler?.cancel();
@@ -65,7 +83,7 @@ export function start(namespace, host = globalThis) {
     try {
       store.load();
     } catch (error) {
-      report(`Settings could not be loaded: ${error}`);
+      report(error, 'Settings could not be loaded; changes will not be saved');
     }
   };
   const waitStarted = Date.now();
@@ -121,6 +139,7 @@ export function start(namespace, host = globalThis) {
         mouth,
         reset,
         host,
+        report,
       });
       ui = installSettings({ store, t, host });
       lastScreen = host.CurrentScreen;
@@ -153,7 +172,7 @@ export function start(namespace, host = globalThis) {
           if (before.mouth && !coordination.owns('mouth')) mouth.clear();
           if (before.expressions && !coordination.owns('expressions')) output.clear();
         } catch (error) {
-          report(error);
+          reportMonitor(error);
         }
       }, 500);
       console.info(`${ID} ${VERSION} ready`);
