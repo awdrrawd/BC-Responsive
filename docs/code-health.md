@@ -31,7 +31,7 @@
 
 ## 表情疊層與 HSC／LCE 協調（2026-10-06）
 
-對應 LCE 倉庫 `docs/responsive-ownership-review.md` 追蹤的 Responsive 端問題，邏輯集中在 `src/features/expression-layers.js`。
+對應 LCE 倉庫 `docs/compatibility.md` 所列、由本倉庫追蹤的 Responsive 端問題（原 `responsive-ownership-review` 文件已不在 LCE 倉庫），邏輯集中在 `src/features/expression-layers.js`。
 
 - 每個表情效果有獨立識別碼，依實際部位（Eyes／Eyes2／其他）疊層；到期只撤銷自己。顯示最新的有效效果，全部結束才回到基底；已結束或已取消的效果不會復活，重複回呼無作用。
 - 雙眼效果以單次 `Eyes` 別名寫入與還原，避免送出大小眼中間態；單眼效果（`Eyes1`／`Eyes2`）可與雙眼效果重疊。
@@ -57,6 +57,13 @@
 - **改法（對照 LCE）**：`dist/` 加入 `.gitignore`，由 GitHub Actions 建置並部署到 Pages；建置輸出改為 `main.js`（約 0.6 KB，同步佔住命名空間作重複載入防護，沒有靜態 import/export，舊 loader 的一般 `<script>` 仍可載入）加 `app-<hash>.js`。loader 加時間戳並改為只讀 Pages（沒有已提交的 `dist/`，jsDelivr 後備不再可用）。
 - 測試不再讀 `dist/`：`bundle.test.js` 在記憶體內以同一份原始碼打單檔 IIFE；新增 `build.test.js`（輸出形態、舊檔清除）、`repo.test.js`（`dist/` 不得提交、發佈路徑與 loader 一致、README 版本）。
 - 補上 README 已提到但不存在的 `licenses/`（ModSDK、LZString），並在產物開頭加授權指引。
-- `integrations/lce-responsive-compat.js` 同步為 LCE 實際使用的版本（世代計數、監聽器錯誤隔離），新增對應測試。
+- `integrations/lce-responsive-compat.js` 同步為 LCE 實際使用的版本（世代計數、監聽器錯誤隔離），新增對應測試。（2026-12-10 已移除：LCE 自行出貨相同程式，兩份沒有同步機制，見文末。）
 - 新增 PR 檢查（含 bundle 大小留言）、Dependabot、`npm run dev` 監看建置、`npm run check`。
 - 驗證：`npm test` 102 項中 101 通過、1 略過（缺本機 PTT 參考檔）；`format:check` 通過。未在真實 BC 頁面驗證跨網域動態 import；Pages 部署需在 GitHub 上實際跑一次確認。
+
+## 2026-12-10：架構整理
+
+- **移除 `integrations/lce-responsive-compat.js` 與其測試**：BC-LCE 在 `src/core/responsive-compat.js` 出貨完全相同的接收端（兩份去除註解與格式後逐字相同），本倉庫不載入、不打包、不發佈這份檔案。兩邊沒有同步腳本也沒有一致性檢查，且雙方文件對誰是來源說法相反，因此改以 LCE 的版本為準；協定本身仍由 README 的「公開 API 與 LCE」說明，`registerConsumer` 行為由 `tests/runtime.test.js`、`tests/compat.test.js` 覆蓋。
+- `package.json` 的 `engines.node` 由 `>=20` 改為 `>=22`（Node 20 已結束維護；CI 使用 24，本機以 22.x 驗證測試通過），並移除已不存在的 `integrations` 格式化路徑。
+- `dev/preview.js` 移除舊 Canvas 設定頁遺留的滑鼠與按鈕模擬（`src/` 已不使用），語言下拉補齊 DE／FR／RU／UA。
+- 架構頁的資料夾樹改由 `npm run docs:map` 依實際檔案產生；`npm run docs:check` 只輸出警告，不阻擋合併。

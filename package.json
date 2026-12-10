@@ -13,11 +13,13 @@
     "serve": "node scripts/serve.mjs",
     "dev": "node scripts/dev.mjs",
     "check": "npm run format:check && npm test && npm run build",
-    "format": "prettier --write src Translation tests scripts dev integrations *.user.js",
-    "format:check": "prettier --check src Translation tests scripts dev integrations *.user.js",
+    "format": "prettier --write src Translation tests scripts dev *.user.js",
+    "format:check": "prettier --check src Translation tests scripts dev *.user.js",
     "check:bc": "node scripts/check-bc-compat.mjs",
     "sync:i18n": "node scripts/sync-i18n.mjs",
-    "check:i18n": "node scripts/sync-i18n.mjs --check"
+    "check:i18n": "node scripts/sync-i18n.mjs --check",
+    "docs:map": "node scripts/docs-map.mjs --write",
+    "docs:check": "node scripts/docs-map.mjs"
   },
   "devDependencies": {
     "acorn": "^8.19.0",
@@ -29,6 +31,6 @@
     "lz-string": "1.5.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

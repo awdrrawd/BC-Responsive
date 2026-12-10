@@ -21,6 +21,8 @@ Loader 可防止重複載入，載入失敗時會在 console 記錄原因。`win
 
 新安裝預設停用，先匯入／建立人格，再啟用。舊版 Responsive 請先停用，避免兩份回覆引擎重複發送。
 
+需要 Node.js 22 以上（`package.json` 的 `engines`；CI 使用 Node 24）。
+
 ```sh
 npm ci --ignore-scripts
 npm test
@@ -115,7 +117,7 @@ npm run check      # format:check + test + build，推送前一次跑完
 - `lastDiagnostic`：最近跳過／錯誤原因。
 - 瀏覽器事件 `Responsive_Liko:state` 用於插件晚載入發現。
 
-原版 LCE 沒有接收端；若偵測其同類功能開啟，本插件不會競爭接管。支援協調的插件可透過 `registerConsumer` 主動註冊，`integrations/lce-responsive-compat.js` 提供接收端參考。本專案不再提供修改外部插件原始碼的補丁腳本。新版只宣告實際具備的能力。
+BC-LCE 已內建並出貨接收端（以 `'LCE'` 名稱呼叫 `registerConsumer`，實作是 LCE 倉庫 `core/responsive-compat.js`，可當作接入範例）。對 `'LCE'` 註冊的 consumer，本插件只要求讓出口型；表情由兩邊各自管理，設定頁在雙方表情功能都開啟時提示衝突。LCE 的 `autoMouthOnTalk` 開啟時，本插件直接讓位。其他插件可用同一個 `registerConsumer` 協定接入；本專案不提供修改外部插件原始碼的補丁腳本，也不再保留接收端範例檔，避免與 LCE 實際出貨的版本分岔。新版只宣告實際具備的能力。
 
 ## 邊界與後續
 
@@ -135,6 +137,8 @@ BCX 預先檢查是保守阻擋：發言限制／必用詞／指定聲音等規�
 
 文件中的版本、測試數量與日期是撰寫當時的快照；以 `package.json` 與 `npm run check` 為準。
 
+架構圖的資料夾樹由工具產生：新增、刪除或移動檔案後執行 `npm run docs:map` 更新；`npm run docs:check` 只列出警告（死連結、過期的資料夾樹、未歸入功能分類的 `src/` 檔案、文件提到的不存在路徑），CI 以註解顯示，不會使檢查失敗。
+
 ## 授權
 
-新增程式沿用上層 MIT 授權。依賴 ModSDK 1.2.0（Jomshir98，MIT）、LZString 1.5.0（Pieroxy，MIT）。建置輸出包含依賴，授權全文見 `licenses/`（也隨 Pages 發佈），產物開頭另有指引註解。LCE 接收端為本專案新增程式，未複製其表情引擎或 BCAR 原始碼。
+新增程式沿用上層 MIT 授權。依賴 ModSDK 1.2.0（Jomshir98，MIT）、LZString 1.5.0（Pieroxy，MIT）。建置輸出包含依賴，授權全文見 `licenses/`（也隨 Pages 發佈），產物開頭另有指引註解。
