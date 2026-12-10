@@ -1,6 +1,6 @@
 # Responsive 架構檢查
 
-檢查日期：2026-09-07。版本：0.1.3。
+檢查日期：2026-09-07（版本 0.1.3）。2026-12-10 複核並更新事實錯誤與驗證數字（版本 0.1.4）；以下風險評估仍沿用原檢查結論。
 
 ## 結論
 
@@ -13,7 +13,7 @@
 - `main.js` 防止重複啟動，`app.js` 集中組裝模組與處理帳號、畫面、停用狀態。
 - `core/model.js` 負責資料結構、驗證及舊動畫總時長轉換；`store.js` 先驗證副本，再壓縮保存。同步呼叫丟錯時還原本地 ExtensionSettings，沒有宣稱遠端寫入已獲確認。
 - `core/engine.js` 將事件匹配、回應抽選、去重及計時器取消與遊戲 API 分開；執行前重查事件有效性。
-- `integrations/events.js` 集中遊戲 hooks；離房事件保留房名快取，且不要求 ChatRoomData 在離房時仍存在。`ServerSend(ChatRoomLeave)` 之前同步提交回應。
+- `src/integrations/events.js` 集中遊戲 hooks；離房事件保留房名快取，且不要求 ChatRoomData 在離房時仍存在。`ServerSend(ChatRoomLeave)` 之前同步提交回應。
 - `features/output.js` 統一 BCX 檢查、文字、互動、表情及動畫輸出；多部位動畫共享切換間隔並支援取消還原。
 - `activity-picker.js` 以請求序號排除過期非同步結果，會話重設清除快取。
 - UI 的 `editingPersonaId` 與實際使用的 `activePersona` 分離；退出重設介面狀態，衣櫃往返例外保留編輯工作。
@@ -26,8 +26,8 @@
 | 中     | `ui/dom-settings.js` 集中人格、規則、對話框、衣櫃狀態及事件綁定                | 後續新增大型功能時，優先抽離人格編輯狀態與對話框渲染／控制。不要僅為縮短檔案而拆成仍共享大量閉包狀態的小檔。                               |
 | 中     | `namespace.stop()` 清理工作、訂閱與監控，但保留 SDK hooks 和註冊的訊息 handler | 現在是「停止功能」，不是完整卸載，也不支援同頁重新 start。若要提供熱重載，需統一 dispose 契約，追蹤每個 hook、handler、UI 註冊的清理方式。 |
 | 中     | 初始化中途失敗僅 reset 並回報；先前已安裝的 hooks 不會回滾                     | 若某個遊戲 API 或第三方環境在安裝中途丟錯，可能留在部分初始化狀態。未遇到此故障；若新增初始化重試，必須先加入安裝回滾，避免重複掛接。      |
-| 中     | `store.load()` 的讀取／遷移路徑與 `update()` 的保存路徑不同                    | 已改為共用 `persist()`。保存採巢狀欄位：`ExtensionSettings.Responsive_Liko.Settings` 與 `ExtensionSettings.Responsive_Liko.Personas.P<n>`，各自一次 AccountUpdate，只送有變動的欄位，每次以 UTF-8 位元組量測並套用 180,000 bytes 預算（BC 的 180K 是單次傳輸限制，非累積上限）。舊版單一字串設定無法用路徑更新，首次保存以整個 key 一次替換。匯入檔案上限 180 KB（位元組）。多筆寫入受客戶端 14 則／1200 ms 限流。 |
-| 低     | `app.js` 每次資料更新都取消排程、嘴型與動畫                                    | 安全但較粗粒度，編輯未啟用人格也會中斷當前動畫。可在有需求時依設定差異做精準取消；本次不改動已驗證的行为。                                 |
+| 已處理 | `store.load()` 的讀取／遷移路徑與 `update()` 的保存路徑不同                    | 已改為共用 `persist()`。保存採巢狀欄位：`ExtensionSettings.Responsive_Liko.Settings` 與 `ExtensionSettings.Responsive_Liko.Personas.P<n>`，各自一次 AccountUpdate，只送有變動的欄位，每次以 UTF-8 位元組量測並套用 150,000 bytes 預算（`MAX_TRANSFER_BYTES`，留有餘裕；BC 的 180K 是單次傳輸限制，非累積上限）。舊版單一字串設定無法用路徑更新，首次保存以整個 key 一次替換。匯入檔案上限 180 KB（位元組）。多筆寫入受客戶端 14 則／1200 ms 限流。 |
+| 低     | `app.js` 每次資料更新都取消排程、嘴型與動畫                                    | 安全但較粗粒度，編輯未啟用人格也會中斷當前動畫。可在有需求時依設定差異做精準取消；本次不改動已驗證的行為。                                 |
 | 中     | 設定頁測試主要依靠 DOM stub，真實 ESC、對話框、衣櫃來回仍有覆蓋缺口            | 應逐步加入真實 DOM 操作回歸，尤其未保存退出、編輯非主人格、刪除非選取規則。既有使用者實測有效，不代表所有退出路徑都已自動化驗證。          |
 
 ## 執行流程
@@ -40,9 +40,9 @@
 
 編輯保存：選取編輯人格 → 編輯草稿 → store.update 副本 → validateData → 壓縮 → BC 同步 → 發佈資料更新。
 
-## 本次驗證
+## 驗證
 
-- `npm test`：59 項全部通過。
-- `npm run format:check`：通過。
-- 架構頁的功能資料及檔案路徑逐一檢查；文件為離線 HTML，不依賴 CDN。
-- 本次未修改遊戲執行邏輯，也未重構 UI。以上風險是維護建議，未列為已修復項目。
+- 2026-09-07（0.1.3）：`npm test` 59 項全部通過；`npm run format:check` 通過。
+- 2026-12-10（0.1.4）：`npm test` 132 項中 131 通過、1 略過（缺本機 PTT 參考檔）；`npm run format:check` 通過；`npm run build` 通過。
+- 架構頁的功能資料及檔案路徑逐一檢查；文件為離線 HTML，不依賴 CDN。2026-12-10 起由 `tests/repo.test.js` 檢查頁內路徑存在且涵蓋 `src/`、`integrations/`、`Translation/`、`scripts/` 的所有檔案。
+- 兩次檢查都未修改遊戲執行邏輯，也未重構 UI。表中標示「已處理」以外的風險是維護建議，未列為已修復項目。

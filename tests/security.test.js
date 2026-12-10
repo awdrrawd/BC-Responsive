@@ -3,11 +3,28 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { startPreview } from '../scripts/serve.mjs';
-import { isTrustedScriptUrl } from '../src/core/script-url.js';
 
 // The shared i18n engine runs fetched scripts with new Function, so it must only fetch trusted origins.
-test('script URLs are limited to trusted HTTPS hosts and loopback', () => {
+// Test the guard the engine actually ships (the engine is a synced copy and cannot be edited here).
+const engineSource = readFileSync(new URL('../src/core/i18n-engine.js', import.meta.url), 'utf8');
+const guardStart = engineSource.indexOf('function isTrustedScriptUrl(url)');
+const guardEnd = engineSource.indexOf('function loadScript(url)');
+assert.ok(
+  guardStart > 0 && guardEnd > guardStart,
+  'i18n engine trusted-URL guard not found; update this test',
+);
+const isTrustedScriptUrl = new Function(
+  `${engineSource.slice(guardStart, guardEnd)}; return isTrustedScriptUrl;`,
+)();
+
+test("script URLs are limited to the project's own HTTPS paths and loopback", () => {
   for (const url of [
+    'https://raw.githubusercontent.com/someone-else/x/main/y.js',
+    'https://raw.githubusercontent.com/awdrrawd-evil/x/main/y.js',
+    'https://raw.githubusercontent.com/awdrrawd/../evil/x.js',
+    'https://cdn.jsdelivr.net/npm/some-package/y.js',
+    'https://cdn.jsdelivr.net/gh/someone-else/x/y.js',
+    'https://cdn.jsdelivr.net/gh/awdrrawd-evil/x/y.js',
     'https://evil.example/x.js',
     'http://awdrrawd.github.io/x.js',
     'http://cdn.jsdelivr.net/x.js',
@@ -30,7 +47,7 @@ test('script URLs are limited to trusted HTTPS hosts and loopback', () => {
 });
 
 test('the i18n engine checks the origin before fetching a script', () => {
-  const engine = readFileSync(new URL('../src/core/i18n-engine.js', import.meta.url), 'utf8');
+  const engine = engineSource;
   const body = engine.slice(engine.indexOf('function loadScript(url)'));
   assert.ok(body.indexOf('isTrustedScriptUrl(') > 0);
   assert.ok(body.indexOf('isTrustedScriptUrl(') < body.indexOf('return _load('));

@@ -1,6 +1,6 @@
 # Responsive_Liko 0.1.4
 
-獨立的 BC 插件，使用 2000×1000 Canvas 偏好設定頁；離開按鈕為 `(1815,75,90,90)`。
+獨立的 BC 插件。設定頁是疊在遊戲 2000×1000 Canvas 上的 DOM 介面（依 Canvas 實際尺寸縮放），離開按鈕固定在 `(1815,75,90,90)`。
 
 倉庫：<https://github.com/awdrrawd/BC-Responsive>。程式、建置指令與 loader 都位於倉庫根目錄；`TEMP/` 是本機參考資料，不參與建置或 Git 追蹤。
 
@@ -8,7 +8,7 @@
 
 ## 安裝與建置
 
-三種安裝方式擇一，避免同時開啟不同版本：
+兩種安裝方式擇一，避免同時開啟不同版本：
 
 - **正式 loader**：安裝根目錄的 `loader.user.js`，從 GitHub Pages 的 `https://awdrrawd.github.io/BC-Responsive/dist/main.js` 載入（加時間戳避免舊快取，失敗會再試一次）。Pages 由 Actions 部署，不需要手動推送建置產物；loader 本身也發佈在 `https://awdrrawd.github.io/BC-Responsive/loader.user.js`，已設定 `@updateURL`。
 - **本機測試 loader**：在根目錄執行 `npm run dev`，再安裝 `loader.local.user.js`。每次重新整理 BC，都從 `http://127.0.0.1:5175/main.js` 載入。`npm run dev` 會監看原始碼並自動重建，存檔後重新整理即可。
@@ -33,31 +33,32 @@ npm run check      # format:check + test + build，推送前一次跑完
 
 ## 自動化
 
-- **Pages 部署**（`.github/workflows/static.yml`）：推送到 `main` 時執行格式檢查、測試、建置，並把 `dist/` 放到站台的 `dist/` 路徑（舊版已安裝的 loader 也讀這個路徑）、`loader.user.js` 與 `licenses/` 一併發佈。
+- **Pages 部署**（`.github/workflows/static.yml`）：推送到 `main` 時執行共用 i18n 副本檢查、格式檢查、測試、建置，並把 `dist/` 放到站台的 `dist/` 路徑（舊版已安裝的 loader 也讀這個路徑）、`loader.user.js`、`licenses/` 與 `assets/` 一併發佈。
 - **PR 檢查**（`.github/workflows/checks.yml`）：拒絕提交 `dist/`、共用 i18n 副本檢查、格式檢查、測試、建置，並在 PR 留言比較 bundle 大小（`scripts/bundle-size.mjs`，每次推送更新同一則）。
+- **共用 i18n 同步**（`.github/workflows/sync-i18n.yml`、`scripts/sync-i18n.mjs`）：`src/core/i18n-engine.js` 是 liko-Plugin-Repository 共用引擎的副本，來源與 SHA-256 記錄在 `scripts/i18n-source.json`，不可手動修改。只在手動執行（`workflow_dispatch` 或 `npm run sync:i18n`）時才下載；`npm run check:i18n` 驗證副本與記錄一致。
 - **Dependabot**（`.github/dependabot.yml`）：每週六上午（台北時間）檢查 npm 與 GitHub Actions，小版本與修補版合併成一個 PR；新版本發布滿 7 天才提出（安全性更新不受影響）。
 - **BC 函式掛鉤檢查**（`.github/workflows/bc-compat.yml`，步驟在 Bondage-College-Mirror 的共用 workflow；`scripts/check-bc-compat.mjs`，移植自 AEE）：每週一抓 Bondage Club 程式碼鏡像，比對 Responsive 透過 ModSDK 掛鉤的函式（`ServerSend`、`ChatRoomSync`、`CommonDrawAppearanceBuild` 等）：函式是否還存在、內容雜湊是否與 `scripts/bc-compat-baseline.json` 相同。有差異時開一則 `bc-compat` 議題，差異內容改變時更新內文並留言，差異消失後自動關閉（由 `scripts/bc-compat-issue.mjs` 處理），不會擋 PR 或部署。本機執行 `npm run check:bc -- --bc-dir <BC 原始碼>`；確認掛鉤仍正確後，加上 `--update` 重寫基準。檢查器本身由 `tests/bc-compat-check.test.js`、議題維護邏輯由 `tests/bc-compat-issue.test.js` 測試，該測試也確認基準恰好涵蓋程式實際掛鉤的函式。
 - **倉庫規則測試**（`tests/repo.test.js`）：`dist/` 必須在 `.gitignore`、workflow 發佈路徑必須與 loader 請求路徑一致、README 標題版本必須等於 `package.json`。
 
 首次改成不提交 `dist/` 時，需要把已追蹤的產物從索引移除（檔案仍留在本機）：`git rm -r --cached dist`，再提交。同時到 GitHub 倉庫 Settings → Pages，把 Source 設為 **GitHub Actions**。
 
-## 初版功能
+## 功能
 
 - 總開關、反應、口型、中斷、BCX 預先檢查；停用取消排程與暫存動畫。
 - 多人格、新增、切換、改名、Base64 匯入／匯出，獨立 `ExtensionSettings.Responsive_Liko` 儲存。
 - 互動／高潮／趣味／事件／語癖五類。高潮結果使用「所有結果／高潮／拒絕／忍耐」。
 - 動作目錄依遊戲已註冊動作建立，名稱走 BC 字典與原始 ID 回退；設定目錄與執行可用性分開。
-- 回應工具列主回應排第一，留間隔後排列文字、動作、特殊動作，刪除靠右；語癖列表的刪除同樣靠右。特殊動畫可同時選耳朵（HairAccessory2）、尾巴（TailStraps）、翅膀（Wings），名稱優先讀取遊戲翻譯，共用次數與 A／B 切換間隔。設定視窗寬 1500，部位卡片一個時置中、兩個時左右排列、三個時並排，並支援拖動捲動；狀態 B 可選「同服裝」，沿用 A 的物件，顏色與屬性仍獨立設定。
+- 回應工具列主回應排第一，留間隔後排列文字、動作、特殊動作，刪除靠右；語癖列表的刪除同樣靠右。特殊動畫可同時選耳朵（HairAccessory2）、尾巴（TailStraps）、翅膀（Wings），名稱優先讀取遊戲翻譯，共用次數與 A／B 切換間隔。設定視窗寬 1800，部位卡片一個時置中、兩個時左右排列、三個時並排，並支援拖動捲動；狀態 B 可選「同服裝」，沿用 A 的物件，顏色與屬性仍獨立設定。
 - 各部位 A／B 可選物件，或按「更衣室設定」使用角色副本調整顏色與物件支援的座標、屬性；在更衣室確認後返回原設定視窗，取消則不保存。動畫結束停在 A，取消執行則恢復原先外觀。
 - 動作名稱參考 QuickInteraction，直接讀取遊戲 `ActivityDictionaryText` 與模組註冊的遊戲字典；英文原文讀取遊戲 CSV 快取。PTT 動作列表只作為搜尋字形對照的參考，不提供翻譯、別名或分類搜尋。
-- 動作搜尋參考 AEE 的 `searchText.ts`：NFKC、大小寫與繁簡正規化，忽略空白及分隔符號，先檢查完整包含，再按字元順序做模糊比對；保留原目錄順序。依 PTT 原檔整理的 84 筆繁體 → 簡體對照（例如撥 → 拨；繁簡相同的字直接原樣比對，不列入表內）讓「拨动铃铛」「撥動鈴鐺」「拨動铃铛」皆可匹配遊戲的同一名稱，也可用遊戲英文原文或動作 ID 搜尋。執行時不需 PTT 檔案。
+- 動作搜尋參考 AEE 的 `searchText.ts`：NFKC、大小寫與繁簡正規化，忽略空白及分隔符號，先檢查完整包含，再按字元順序做模糊比對；保留原目錄順序。依 PTT 原檔整理的 74 筆繁體 → 簡體對照（`src/integrations/action-variants.json`，由 `scripts/build-action-variants.ps1` 以本機 `TEMP/` 參考檔產生）（例如撥 → 拨；繁簡相同的字直接原樣比對，不列入表內）讓「拨动铃铛」「撥動鈴鐺」「拨動铃铛」皆可匹配遊戲的同一名稱，也可用遊戲英文原文或動作 ID 搜尋。執行時不需 PTT 檔案。
 - 進階 JSON 支援限時 expression 與同組多步驟。
 - 符合條件的一般回應合併後等機率選一組。按工具列「主回應」後點選回應列，每條規則限一個；選中者置頂、加上邊框及左上角向左旋轉 45 度的皇冠，再選同一條可取消。先執行主回應，50 ms 後再執行同規則選中的另一個回應；僅有主回應時只執行一次。延遲中的第二條也會在停用或離房時取消。
 - 語癖以按鈕依序選擇全部、僅聊天、僅悄悄話，以及弱、中、強、中毒四級嚴重度；觸發機率使用 0～100% 滑桿，不使用規則白名單。弱僅句尾；中固定句尾並隨機插入句中；強最多三次插入；中毒再替換 1～2 個字。依句長縮減，單字「好」中毒時可變成「喵」。多條適用語癖規則只抽一條，避免反覆堆疊；被遊戲阻擋送出時恢復原草稿。
 - 人體互動設定面板依部位列出已註冊動作，全部部位列出完整目錄，文字搜尋即時篩選；每次開啟面板建立一次已正規化的搜尋索引，輸入只更新結果區，不重建整個設定畫面；設定清單不受玩家此刻能否對自己執行動作影響，實際執行時才檢查權限與前置條件。
 - 同一人的互動回應共用 300ms 冷卻（觸發及實際回應時更新），不同人互不阻擋；不再疊加規則去重或五秒動作限制。他人進房的歡迎（`visitor`）另有每人 15 秒冷卻，避免反覆進出被連續歡迎。自動互動附帶標記，支援此標記的新版插件不會再對它自動回應。第三方或舊版插件未必支援；300ms 冷卻本身不保證阻斷慢速迴圈。
 - 口型只影響本地繪製，不同步外觀。表情步驟會同步並在期限後有條件復原；重疊效果依疊層管理，各自到期不互相撤銷，HSC 控制期間讓位，LCE／WCE 引擎啟用時改為限時事件交由引擎到期。
-- TW、CN、EN 字表。相容 Liko I18N v1。
+- 內建 EN、TW、CN、DE、FR、RU、UA 七種字表（`Translation/`），翻譯測試檢查鍵與插值參數一致。優先註冊到共用 i18n 引擎；引擎不存在時退回相容 Liko I18N v1 的簡易實作。
 
 ## 舊人格匯入
 
@@ -125,6 +126,14 @@ BCX 預先檢查是保守阻擋：發言限制／必用詞／指定聲音等規�
 目前不提供 BCX 那種僅雙方可見的定向歡迎，文字回應為房間公開訊息。完整載入房間不會把既有成員當成新訪客。
 
 保留原人格為備份，先在合適的測試房驗證。自動化測試與預覽不等於線上 BC／所有第三方插件版本的相容性驗證。
+
+## 文件
+
+- [架構檢查](docs/architecture-review.md)：分層、已具備的邊界、維護風險與建議；[互動式架構分支圖](docs/responsive-architecture.html)（離線 HTML，以瀏覽器開啟）。
+- [程式碼健康檢查](docs/code-health.md)：歷次修正與驗證紀錄（依日期）。
+- [try / catch 檢查](docs/try-catch-audit.md)：錯誤處理審查與待辦。
+
+文件中的版本、測試數量與日期是撰寫當時的快照；以 `package.json` 與 `npm run check` 為準。
 
 ## 授權
 

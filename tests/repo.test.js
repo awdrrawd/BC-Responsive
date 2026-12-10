@@ -49,3 +49,41 @@ test('automation files referenced by the docs exist', () => {
   ])
     assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
 });
+
+test('docs reference only existing files and the architecture map covers the source tree', async () => {
+  const { readdirSync } = await import('node:fs');
+  const files = (dir) =>
+    readdirSync(new URL(`../${dir}`, import.meta.url), { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? files(`${dir}/${entry.name}`) : [`${dir}/${entry.name}`],
+    );
+  const html = read('docs/responsive-architecture.html');
+  const mapped = new Set(
+    [
+      ...html.matchAll(
+        /'((?:src|scripts|tests|integrations|docs|dev|licenses|assets|Translation)\/[A-Za-z0-9_./-]+\.[a-z0-9]+)'/g,
+      ),
+    ].map((match) => match[1]),
+  );
+  for (const file of mapped)
+    assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), `dead link: ${file}`);
+  for (const dir of ['src', 'integrations', 'Translation', 'scripts'])
+    for (const file of files(dir)) assert.ok(mapped.has(file), `architecture map is missing ${file}`);
+  // Files that live in other repositories (the LCE plugin) and are only mentioned by the docs.
+  const externalPaths = new Set(['docs/responsive-ownership-review.md']);
+  // Backtick-quoted repo paths in the markdown docs must exist (paths without a directory prefix are skipped).
+  for (const doc of [
+    'README.md',
+    'docs/architecture-review.md',
+    'docs/code-health.md',
+    'docs/try-catch-audit.md',
+  ]) {
+    const paths = [
+      ...read(doc).matchAll(
+        /`((?:src|scripts|tests|integrations|docs|dev|licenses|assets|Translation)\/[A-Za-z0-9_./-]+\.[a-z0-9]+)(?::\d+)?`/g,
+      ),
+    ];
+    for (const [, file] of paths)
+      if (!externalPaths.has(file))
+        assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), `${doc} -> ${file}`);
+  }
+});
