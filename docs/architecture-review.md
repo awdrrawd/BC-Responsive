@@ -43,6 +43,7 @@
 ## 驗證
 
 - 2026-09-07（0.1.3）：`npm test` 59 項全部通過；`npm run format:check` 通過。
-- 2026-12-10（0.1.4）：`npm test` 132 項中 131 通過、1 略過（缺本機 PTT 參考檔）；`npm run format:check` 通過；`npm run build` 通過。
-- 架構頁的功能資料及檔案路徑逐一檢查；文件為離線 HTML，不依賴 CDN。2026-12-10 起由 `tests/repo.test.js` 檢查頁內路徑存在且涵蓋 `src/`、`integrations/`、`Translation/`、`scripts/` 的所有檔案。
+- 2026-12-10（0.1.4）：`npm test` 135 項中 134 通過、1 略過（缺本機 PTT 參考檔）；`npm run format:check`、`npm run build` 通過。
+- 架構頁的功能資料及檔案路徑逐一檢查；文件為離線 HTML，不依賴 CDN。2026-12-10 起資料夾樹由 `npm run docs:map` 依實際檔案產生，`npm run docs:check` 對死連結、過期的資料夾樹、未歸入任何功能分類的 `src/` 檔案及文件中不存在的路徑輸出警告（不使 CI 失敗）。
+- 2026-12-10 並對照程式碼複核風險表：`namespace.stop()` 只停功能不卸載 hooks、初始化中途失敗不回滾（`src/main.js` 以 `failed` 標記保留命名空間）、`app.js` 每次資料更新都 `reset()`，描述仍符合現況。
 - 兩次檢查都未修改遊戲執行邏輯，也未重構 UI。表中標示「已處理」以外的風險是維護建議，未列為已修復項目。

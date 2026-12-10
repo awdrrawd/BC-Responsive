@@ -328,8 +328,17 @@
           group: '總覽',
           id: 'folders',
           name: '資料夾樹狀總覽',
-          desc: '以實際檔案產生；TEMP 為參考原碼，不參與正式建置。dist 為生成檔，修改應回到 src。',
+          desc: '由 npm run docs:map 依實際檔案產生（不要手改標記內的內容）；TEMP 為本機參考資料，不參與正式建置。dist 為生成檔，修改應回到 src。',
           branches: [
+            // BEGIN GENERATED: folders (npm run docs:map)
+            [
+              'Core',
+              'src',
+              [
+                'src/app.js',
+                'src/main.js',
+              ],
+            ],
             [
               'Core',
               'src/core',
@@ -356,7 +365,7 @@
               ],
             ],
             [
-              'Core',
+              'Hook',
               'src/integrations',
               [
                 'src/integrations/action-variants.json',
@@ -372,6 +381,7 @@
               'src/ui',
               [
                 'src/ui/activity-picker.js',
+                'src/ui/animation-preview.js',
                 'src/ui/canvas.js',
                 'src/ui/dom-settings.js',
                 'src/ui/input-controls.js',
@@ -403,6 +413,7 @@
                 'scripts/bundle-size.mjs',
                 'scripts/check-bc-compat.mjs',
                 'scripts/dev.mjs',
+                'scripts/docs-map.mjs',
                 'scripts/i18n-source.json',
                 'scripts/serve.mjs',
                 'scripts/sync-i18n.mjs',
@@ -420,6 +431,7 @@
                 'tests/canvas.test.js',
                 'tests/catch-scope.test.js',
                 'tests/compat.test.js',
+                'tests/docs-map.test.js',
                 'tests/engine.test.js',
                 'tests/enhancements.test.js',
                 'tests/error-visibility.test.js',
@@ -427,7 +439,6 @@
                 'tests/expression-layers.test.js',
                 'tests/import.test.js',
                 'tests/initialization.test.js',
-                'tests/lce-compat-adapter.test.js',
                 'tests/loader.test.js',
                 'tests/picker.test.js',
                 'tests/repo.test.js',
@@ -441,15 +452,38 @@
               'Core',
               'docs',
               [
-                'docs/code-health.md',
                 'docs/architecture-review.md',
-                'docs/try-catch-audit.md',
+                'docs/code-health.md',
                 'docs/responsive-architecture.html',
+                'docs/try-catch-audit.md',
               ],
             ],
-            ['Hook', 'integrations', ['integrations/lce-responsive-compat.js']],
-            ['Core', 'licenses', ['licenses/LZString-MIT.txt', 'licenses/ModSDK-MIT.txt']],
-            ['UI', 'assets', ['assets/exit-icon.svg', 'assets/preference-icon.png', 'assets/preference-icon.svg']],
+            [
+              'UI',
+              'dev',
+              [
+                'dev/preview.html',
+                'dev/preview.js',
+              ],
+            ],
+            [
+              'Core',
+              'licenses',
+              [
+                'licenses/LZString-MIT.txt',
+                'licenses/ModSDK-MIT.txt',
+              ],
+            ],
+            [
+              'UI',
+              'assets',
+              [
+                'assets/exit-icon.svg',
+                'assets/preference-icon.png',
+                'assets/preference-icon.svg',
+              ],
+            ],
+            // END GENERATED
           ],
         },
         {
@@ -485,6 +519,7 @@
           desc: 'API 協調嘴型及表情控制權；共享 I18N 服務依 BC 語言選表。語言切換不重新命名已保存的人格與規則。',
           branches: [
             ['Core', '控制權協調', ['src/core/api.js']],
+            ['Hook', '讀取 LCE／WCE／HSC 狀態', ['src/integrations/compat.js']],
             ['Core', '介面語言', ['src/core/i18n.js', 'src/core/i18n-engine.js', 'src/core/language.js']],
             [
               'Storage',
@@ -536,6 +571,7 @@
           branches: [
             ['Core', '輸出及動畫排程', ['src/features/output.js']],
             ['Core', '外觀狀態與衣櫃預覽', ['src/features/appearance.js']],
+            ['Core', '表情疊層（重疊效果各自到期、HSC 讓位）', ['src/features/expression-layers.js']],
             ['Hook', '限制與活動可用性', ['src/integrations/bcx.js', 'src/integrations/catalog.js']],
             ['Core', '回歸測試', ['tests/runtime.test.js', 'tests/enhancements.test.js']],
           ],

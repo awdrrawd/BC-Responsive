@@ -3,8 +3,6 @@
 let MainCanvas = document.getElementById('MainCanvas').getContext('2d');
 var TranslationLanguage = 'TW',
   CurrentScreen = 'ChatRoom',
-  MouseX = 0,
-  MouseY = 0,
   ChatRoomTargetMemberNumber = -1;
 var Player = {
   MemberNumber: 1,
@@ -50,23 +48,6 @@ var activePreference,
   handlers = [];
 function log(value) {
   document.getElementById('log').textContent = JSON.stringify(value, null, 2);
-}
-function DrawButton(x, y, w, h, text, color, icon) {
-  MainCanvas.save();
-  MainCanvas.fillStyle = color;
-  MainCanvas.fillRect(x, y, w, h);
-  MainCanvas.strokeStyle = '#111';
-  MainCanvas.lineWidth = 2;
-  MainCanvas.strokeRect(x, y, w, h);
-  MainCanvas.textAlign = 'center';
-  MainCanvas.textBaseline = 'middle';
-  MainCanvas.font = '28px sans-serif';
-  MainCanvas.fillStyle = '#111';
-  MainCanvas.fillText(icon?.includes('Exit') ? '×' : text, x + w / 2, y + h / 2, w - 14);
-  MainCanvas.restore();
-}
-function MouseIn(x, y, w, h) {
-  return MouseX >= x && MouseX <= x + w && MouseY >= y && MouseY <= y + h;
 }
 function PreferenceRegisterExtensionSetting(config) {
   activePreference = config;
@@ -139,13 +120,18 @@ function ActivityGetGroupOrMirror(family, group) {
 function ActivityRun(actor, target, group, item) {
   log({ activity: item.Activity.Name, target: target.Name, group });
 }
-MainCanvas.canvas.addEventListener('click', (e) => {
-  const r = MainCanvas.canvas.getBoundingClientRect();
-  MouseX = ((e.clientX - r.left) * 2000) / r.width;
-  MouseY = ((e.clientY - r.top) * 1000) / r.height;
-  activePreference?.click();
-});
-document.getElementById('lang').onchange = (e) => (TranslationLanguage = e.target.value);
+// The shared i18n engine reads BC's saved language (localStorage) before TranslationLanguage, as in the real game.
+document.getElementById('lang').onchange = (e) => {
+  TranslationLanguage = e.target.value;
+  try {
+    localStorage.setItem('BondageClubLanguage', TranslationLanguage);
+  } catch {
+    /* storage unavailable: the engine falls back to TranslationLanguage */
+  }
+  window.dispatchEvent(new StorageEvent('storage', { key: 'BondageClubLanguage' }));
+  // The settings page builds its text when it opens (like leaving and re-entering Preferences in BC).
+  PreferenceSubscreenExtensionsClear();
+};
 document.getElementById('enter').onclick = () => {
   const c = { MemberNumber: 12345, Name: 'Friend', ArousalSettings: { Progress: 0 } };
   ChatRoomSyncMemberLeave({ SourceMemberNumber: c.MemberNumber });

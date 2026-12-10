@@ -38,6 +38,9 @@ jobs:
       - run: npm run check:i18n
       - run: npm run format:check
       - run: npm test
+      # 只輸出警告註解，不會使檢查失敗；在本機用 npm run docs:map 更新架構頁資料夾樹。
+      - name: Docs map warnings
+        run: npm run docs:check
       - run: npm run build
       - name: Checkout PR base
         if: github.event_name == 'pull_request'
