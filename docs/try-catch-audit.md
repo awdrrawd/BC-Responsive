@@ -2,7 +2,7 @@
 
 ## 範圍與方法
 
-逐一檢視 `src/`、`integrations/`、`scripts/`、`loader*.js` 共 70 處 `catch` 與 2 處 Promise `.catch`，判斷：
+逐一檢視 `src/`、`integrations/`、`scripts/`、`loader*.js`（撰寫當時統計）共 70 處 `catch` 與 2 處 Promise `.catch`，判斷：
 
 1. 是否吞掉錯誤而不留任何線索（`catch {}`、僅回傳預設值）。
 2. 是否把不同種類的錯誤包成同一個訊息（例如把所有例外都當成「輸入無效」）。
@@ -40,8 +40,12 @@
 
 ## 待辦（未動）
 
-1. **`src/ui/dom-settings.js:1211` 剪貼簿。** 一律顯示 `clipboardUnavailable`，權限被拒與其他錯誤無法區分；目前可接受。
+1. **`src/ui/dom-settings.js` 的剪貼簿按鈕處理（`data-clipboard`）。** 一律顯示 `clipboardUnavailable`，權限被拒與其他錯誤無法區分；目前可接受。
 
 ### 確認為合理，不需處理
 
-`src/core/language.js`、`src/core/script-url.js`、`src/integrations/compat.js`、`src/ui/animation-preview.js:28`、`src/core/store.js:124/150`（還原後重新拋出）、`src/features/appearance.js:82`（還原後重新拋出）、`src/ui/activity-picker.js:40`（交給 `failed(error)`）、`scripts/serve.mjs:42/69`、`scripts/dev.mjs`、`scripts/check-bc-compat.mjs:281/290`。
+`src/core/language.js`、`src/integrations/compat.js`、`src/ui/animation-preview.js`、`src/core/store.js`（還原後重新拋出）、`src/features/appearance.js`（還原後重新拋出）、`src/ui/activity-picker.js`（交給 `failed(error)`）、`scripts/serve.mjs`、`scripts/dev.mjs`、`scripts/check-bc-compat.mjs`。行號會隨修改位移，因此只列檔案；原列的 `script-url.js` 已於 2026-12-10 移除（見下節）。
+
+## 2026-12-10：移除未被使用的重複信任檢查
+
+`script-url.js`（已刪除） 只被測試引用，正式程式實際使用的是共用 i18n 引擎（`src/core/i18n-engine.js`）內建的 `isTrustedScriptUrl`，且後者更嚴格（`raw.githubusercontent.com` 限 `/awdrrawd/`、`cdn.jsdelivr.net` 限 `/gh/awdrrawd/`）。舊檔放行整個主機，測試通過卻沒有驗證實際生效的檢查。已刪除舊檔，`tests/security.test.js` 改為從引擎原始碼取出實際函式測試，並補上其他使用者路徑被拒絕的案例。
