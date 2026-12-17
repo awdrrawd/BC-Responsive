@@ -4,8 +4,15 @@ export function matches(rule, event) {
   if (!rule.enabled || t.matchNone || t.kind !== event.kind) return false;
   if (supportsRuleMembers(t) && t.members?.length && !t.members.includes(event.actor)) return false;
   if (t.kind === 'activity') {
-    if (t.activities?.length && !t.activities.includes(event.activity)) return false;
-    if (t.groups?.length && !t.groups.includes(event.group)) return false;
+    // Exact selections from the action panel. `activities`/`groups` stay as their union for older versions.
+    // An empty group means "any body part".
+    if (t.pairs?.length) {
+      if (!t.pairs.some((p) => p.activity === event.activity && (!p.group || p.group === event.group)))
+        return false;
+    } else {
+      if (t.activities?.length && !t.activities.includes(event.activity)) return false;
+      if (t.groups?.length && !t.groups.includes(event.group)) return false;
+    }
   }
   if (
     t.kind === 'event' &&
@@ -22,7 +29,7 @@ export function matches(rule, event) {
   if (t.max !== undefined && (arousal ?? 0) > t.max) return false;
   return true;
 }
-export function selectResponse(persona, event, random = Math.random) {
+export function selectResponse(persona, event, random = Math.random, allowed = () => true) {
   const ownRoomEvent =
     event.kind === 'event' &&
     event.actor === event.self &&
@@ -37,13 +44,13 @@ export function selectResponse(persona, event, random = Math.random) {
     return null;
   const pool = persona.rules
     .filter((r) => matches(r, event))
-    .flatMap((r) => r.choices.filter((c) => c.steps.length).map((choice) => ({ rule: r, choice })));
+    .flatMap((r) => r.choices.filter((c) => c.steps.some(allowed)).map((choice) => ({ rule: r, choice })));
   if (!pool.length) return null;
   const ordinary = pool.filter((x) => !x.choice.always);
   const draw = ordinary.length ? ordinary : pool;
   const selected = draw[Math.min(draw.length - 1, Math.floor(random() * draw.length))];
   const guaranteed = selected.rule.choices.find((c) => c.always && c !== selected.choice);
-  const steps = selected.choice.steps.map((s) => ({ ...s }));
+  const steps = selected.choice.steps.filter(allowed).map((s) => ({ ...s }));
   if (event.kind === 'activity') {
     const prefixes = persona.rules
       .filter((r) => matches(r, { ...event, kind: 'spicer' }))
@@ -53,7 +60,11 @@ export function selectResponse(persona, event, random = Math.random) {
       if (chat) chat.text = prefixes[Math.floor(random() * prefixes.length)].text + ' ' + chat.text;
     }
   }
-  return { ...selected, steps, guaranteedSteps: guaranteed?.steps.map((s) => ({ ...s })) ?? [] };
+  return {
+    ...selected,
+    steps,
+    guaranteedSteps: guaranteed?.steps.filter(allowed).map((s) => ({ ...s })) ?? [],
+  };
 }
 // A person who keeps entering and leaving must not be greeted every time.
 export const VISITOR_COOLDOWN_MS = 15000;
@@ -66,6 +77,7 @@ export function createScheduler({
   setTimer = setTimeout,
   clearTimer = clearTimeout,
   report = console.warn,
+  allowed,
 }) {
   const timers = new Set();
   const actorCooldowns = new Map();
@@ -89,7 +101,7 @@ export function createScheduler({
         actorCooldowns.has(actorKey + (visitor ? '|visitor' : ''))
       )
         return false;
-      const selected = selectResponse(p, event, random);
+      const selected = selectResponse(p, event, random, allowed);
       if (!selected) return false;
       // Shared across rules for this person; other people and room events are independent.
       if (event.kind === 'activity') actorCooldowns.set(actorKey, time + 300);

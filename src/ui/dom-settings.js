@@ -7,7 +7,14 @@ import { ID, clone, persona, rule, uid, supportsRuleMembers } from '../core/mode
 import { exportPersona, importPersonas } from '../core/import.js';
 import preferenceIcon from '../../assets/preference-icon.svg';
 import exitIcon from '../../assets/exit-icon.svg';
-import { canonicalGroup, activityLabel, bodyZones } from '../integrations/catalog.js';
+import {
+  canonicalGroup,
+  activityLabel,
+  activitySearchLabels,
+  bodyZones,
+  triggerPairs,
+} from '../integrations/catalog.js';
+import { searchActivities } from '../integrations/search.js';
 import { drawingContext } from './canvas.js';
 import {
   ANIMATION_GROUPS,
@@ -43,6 +50,8 @@ export function installSettings({ store, t, host = globalThis }) {
     pickerQuery = '',
     pickerInput = '',
     pickerMode = 'trigger',
+    pickerSelectedOnly = false,
+    pickerInitial = '',
     responseDelete = false,
     primaryMode = false,
     modal = null,
@@ -120,10 +129,11 @@ export function installSettings({ store, t, host = globalThis }) {
   }
   function homeHtml() {
     const s = store.data.settings;
-    const settings = ['enabled', 'reactions', 'mouth', 'interruption', 'bcx']
+    const hints = { enabled: 'masterHint', reactions: 'reactionsHint', expressions: 'expressionsHint' };
+    const settings = ['enabled', 'reactions', 'expressions', 'mouth', 'interruption', 'bcx']
       .map(
         (k) =>
-          `<div class="rl-setting"><div class="rl-grow"><b>${esc(t(k))}</b>${k === 'enabled' ? `<div class="rl-muted">${esc(t('masterHint'))}</div>` : ''}</div><span data-setting="${k}">${sw(s[k])}</span></div>`,
+          `<div class="rl-setting"><div class="rl-grow"><b>${esc(t(k))}</b>${hints[k] ? `<div class="rl-muted">${esc(t(hints[k]))}</div>` : ''}</div><span data-setting="${k}">${sw(s[k])}</span></div>`,
       )
       .join('');
     const cards = [...store.data.personas]
@@ -144,11 +154,27 @@ export function installSettings({ store, t, host = globalThis }) {
     if (selectedRuleId && draft?.id !== selectedRuleId)
       draft = clone(active().rules.find((r) => r.id === selectedRuleId));
   }
+  const partLabel = (group) => (group ? groupLabel(group) : t('allGroups'));
+  const SUMMARY_LIMIT = 20;
+  function summaryList(items) {
+    const more = items.length - SUMMARY_LIMIT;
+    return esc(items.slice(0, SUMMARY_LIMIT).join(', ')) + (more > 0 ? ` … +${more}` : '');
+  }
+  function triggerSummary(trigger) {
+    if (trigger.matchNone) return `<b>${esc(t('noActionsSelected'))}</b>`;
+    if (trigger.pairs?.length)
+      return summaryList(
+        trigger.pairs.map((p) => `${activityLabel(p.activity, p.group, host)} (${partLabel(p.group)})`),
+      );
+    const groups = trigger.groups ?? [],
+      activities = trigger.activities ?? [];
+    return `<b>${groups.length ? summaryList(groups.map(groupLabel)) : esc(t('allGroups'))}</b><br>${activities.length ? summaryList(activities.map((a) => activityLabel(a, groups[0], host))) : esc(t('allActivities'))}`;
+  }
   function triggerHtml(r) {
     if (r.trigger.kind === 'speech')
       return `<div class="rl-field">${esc(t('speechChannel'))}</div><div class="rl-segments">${['all', 'chat', 'whisper'].map((v) => `<button data-trigger-value="channel" data-value="${v}" class="${r.trigger.channel === v ? 'on' : ''}">${esc(t('speech_' + v))}</button>`).join('')}</div><div class="rl-field"><span>${esc(t('chance'))}</span><output data-chance-value>${r.trigger.chance ?? 100}%</output></div><input class="rl-chance-bar" type="range" min="0" max="100" step="1" aria-label="${esc(t('chance'))}" data-chance value="${r.trigger.chance ?? 100}"><div class="rl-field">${esc(t('severity'))}</div><div class="rl-segments">${['weak', 'medium', 'strong', 'addicted'].map((v) => `<button data-trigger-value="severity" data-value="${v}" class="${r.trigger.severity === v ? 'on' : ''}">${esc(t(v))}</button>`).join('')}</div><p class="rl-muted">${esc(t('speechHint'))}</p>`;
     if (r.trigger.kind === 'activity')
-      return `<div class="rl-summary"><b>${esc(r.trigger.groups?.join(', ') || t('allGroups'))}</b><br>${esc(r.trigger.activities?.map((a) => activityLabel(a, r.trigger.groups?.[0] || '', host)).join(', ') || t('allActivities'))}</div><button class="primary" style="margin-top:18px" data-act="picker" data-mode="trigger">${esc(t('openActionPicker'))}</button><button style="margin-left:12px" data-act="allTriggerActivities">${esc(t('allActivities'))}</button>`;
+      return `<div class="rl-summary">${triggerSummary(r.trigger)}</div><button class="primary" style="margin-top:18px" data-act="picker" data-mode="trigger">${esc(t('openActionPicker'))}</button><button style="margin-left:12px" data-act="allTriggerActivities">${esc(t('allActivities'))}</button>`;
     if (r.trigger.kind === 'orgasm')
       return `<div class="rl-field"><span>${esc(t('outcome'))}</span></div><div class="rl-segments">${['Any', 'Orgasmed', 'Ruined', 'Resisted'].map((x) => `<button class="${r.trigger.outcome === x ? 'on' : ''}" data-trigger-value="outcome" data-value="${x}">${esc(t(x))}</button>`).join('')}</div>`;
     if (r.trigger.kind === 'spicer')
@@ -179,7 +205,7 @@ export function installSettings({ store, t, host = globalThis }) {
         .sort((a, b) => Number(!!b.c.always) - Number(!!a.c.always))
         .map(({ c, i }) => {
           const s = c.steps[0];
-          return `<div class="rl-response ${c.always ? 'rl-primary-response' : ''} ${primaryMode ? 'rl-primary-pick' : ''}" ${primaryMode && r.trigger.kind !== 'speech' ? `data-primary-choice="${i}" role="button" tabindex="0" aria-label="${esc(t('mainResponse'))}"` : ''}>${c.always && r.trigger.kind !== 'speech' ? `<span class="rl-crown" aria-label="${esc(t('mainResponse'))}">${ICON.crown}</span>` : ''}<b>${esc(t(r.trigger.kind === 'speech' ? 'speech' : s.type === 'activity' ? 'activityStep' : s.type === 'animation' ? 'animationStep' : s.type))}</b><span>${esc(s.type === 'activity' ? `${activityLabel(s.activity, s.group, host)} · ${s.group}` : s.type === 'animation' ? `${(s.tracks ?? [{ group: s.group }]).map((x) => groupLabel(x.group)).join(' + ')} · ${s.count}× · ${s.intervalMs / 1000}s` : s.text)}</span><button class="${responseDelete ? 'danger' : ''}" data-act="${responseDelete ? 'deleteResponse' : 'editResponse'}" data-index="${i}">${esc(t(responseDelete ? 'delete' : 'edit'))}</button></div>`;
+          return `<div class="rl-response ${c.always ? 'rl-primary-response' : ''} ${primaryMode ? 'rl-primary-pick' : ''}" ${primaryMode && r.trigger.kind !== 'speech' ? `data-primary-choice="${i}" role="button" tabindex="0" aria-label="${esc(t('mainResponse'))}"` : ''}>${c.always && r.trigger.kind !== 'speech' ? `<span class="rl-crown" aria-label="${esc(t('mainResponse'))}">${ICON.crown}</span>` : ''}<b>${esc(t(r.trigger.kind === 'speech' ? 'speech' : s.type === 'activity' ? 'activityStep' : s.type === 'animation' ? 'animationStep' : s.type))}</b><span>${esc(s.type === 'activity' ? `${activityLabel(s.activity, s.group, host)} · ${partLabel(s.group)}` : s.type === 'animation' ? `${(s.tracks ?? [{ group: s.group }]).map((x) => groupLabel(x.group)).join(' + ')} · ${s.count}× · ${s.intervalMs / 1000}s` : s.text)}</span><button class="${responseDelete ? 'danger' : ''}" data-act="${responseDelete ? 'deleteResponse' : 'editResponse'}" data-index="${i}">${esc(t(responseDelete ? 'delete' : 'edit'))}</button></div>`;
         })
         .join('');
       editor = `<div class="rl-head">${editableName(r.name, editingRule, 'rl-inline-title', 'editRuleInline')}<span class="rl-grow"></span>${ruleDeleteMode ? `<button data-act="finishRuleDelete">${esc(t('finish'))}</button>` : `<span data-act="toggleRule" data-id="${esc(r.id)}">${sw(r.enabled)}</span><button data-act="deleteRule">${esc(t('delete'))}</button>`}<button class="primary" data-act="saveRule">${esc(t('save'))}</button></div><div class="rl-editor-grid"><div class="rl-box"><h3>${esc(t('trigger'))}</h3><div class="rl-field"><span>${esc(t('type'))}</span></div><div class="rl-segments">${['activity', 'orgasm', 'spicer', 'event', 'speech'].map((x) => `<button class="${r.trigger.kind === x ? 'on' : ''}" data-trigger-kind="${x}">${esc(t(x))}</button>`).join('')}</div>${triggerHtml(r)}${!supportsRuleMembers(r.trigger) ? '' : `<div class="rl-settings-group"><h3>${esc(t('ruleWhitelist'))}</h3><div class="rl-muted">${esc(t('ruleWhitelistHint'))}</div>${relationButtons('rule')}<input class="rl-input" data-field="members" value="${esc(r.trigger.members?.join(', ') || '')}" placeholder="${esc(t('memberNumbersPlaceholder'))}"></div>`}</div><div class="rl-box"><div class="rl-response-head"><h3 class="rl-grow">${esc(t(r.trigger.kind === 'speech' ? 'speechList' : 'responses'))}</h3>${r.trigger.kind === 'speech' ? '' : `<button data-act="primaryMode" class="${primaryMode ? 'primary' : ''}">${esc(t(primaryMode ? 'finish' : 'mainResponse'))}</button><span class="rl-response-gap"></span>`}<button data-act="newText">＋ ${esc(t(r.trigger.kind === 'speech' ? 'speech' : 'textStep'))}</button>${r.trigger.kind === 'speech' ? '' : `<button data-act="picker" data-mode="response">＋ ${esc(t('activityStep'))}</button><button data-act="newAnimation">＋ ${esc(t('animationStep'))}</button>`}<button class="rl-response-delete" data-act="responseDelete">${esc(t(responseDelete ? 'finish' : 'delete'))}</button></div>${responses}</div></div>`;
@@ -231,9 +257,57 @@ export function installSettings({ store, t, host = globalThis }) {
     );
   }
 
+  function pickerClick(container) {
+    return (event) => {
+      const b = event.target.closest('[data-action]');
+      if (!b || !container.contains(b)) return;
+      const key = b.dataset.action;
+      if (pickerSelected.has(key)) pickerSelected.delete(key);
+      else {
+        // Editing one response replaces its action instead of ticking a second one.
+        if (pickerMode === 'responseEdit') {
+          pickerSelected.clear();
+          container.querySelectorAll('[data-action].on').forEach((el) => el.classList.remove('on'));
+        }
+        pickerSelected.add(key);
+      }
+      b.classList.toggle('on', pickerSelected.has(key));
+      const count = root.querySelector('[data-picker-count]');
+      if (count) count.textContent = fmt('selectedActivityCount', { count: pickerSelected.size });
+    };
+  }
+  const splitKey = (key) => {
+    const i = key.indexOf('|');
+    return { group: key.slice(0, i), activity: key.slice(i + 1) };
+  };
+  // Lists the ticked actions from every body part. An unticked card stays until the view is redrawn,
+  // so a mistaken click can be undone.
+  function showSelected(container) {
+    const rows = [...pickerSelected].map((key) => {
+      const { group, activity } = splitKey(key);
+      return {
+        key,
+        name: activity,
+        part: partLabel(group),
+        label: activityLabel(activity, group, host),
+        searchLabels: activitySearchLabels(activity, group, host),
+      };
+    });
+    container.innerHTML =
+      searchActivities(rows, pickerQuery)
+        .map(
+          (a) =>
+            `<button class="rl-action on" data-action="${esc(a.key)}"><strong>${esc(a.label)}</strong><small>${esc(a.part)} · ${esc(a.name)}</small></button>`,
+        )
+        .join('') || `<div class="rl-muted">${esc(t('noSelectedActivities'))}</div>`;
+    container._pickerSearch = undefined;
+    container.onclick = pickerClick(container);
+  }
+
   function updatePickerResults() {
-    const rows = pickerRows(),
-      container = root?.querySelector('.rl-actions');
+    const container = root?.querySelector('.rl-actions');
+    if (container && pickerSelectedOnly) return showSelected(container);
+    const rows = pickerRows();
     if (!container || !pickerSearch) return;
     // Like QuickInteraction, typing changes visibility instead of replacing cards.
     if (container._pickerSearch !== pickerSearch) {
@@ -245,16 +319,7 @@ export function installSettings({ store, t, host = globalThis }) {
         '</div>';
       container._pickerSearch = pickerSearch;
       container._pickerCards = [...container.querySelectorAll('[data-action]')];
-      container.onclick = (event) => {
-        const b = event.target.closest('[data-action]');
-        if (!b || !container.contains(b)) return;
-        pickerSelected.has(b.dataset.action)
-          ? pickerSelected.delete(b.dataset.action)
-          : pickerSelected.add(b.dataset.action);
-        b.classList.toggle('on', pickerSelected.has(b.dataset.action));
-        const count = root.querySelector('[data-picker-count]');
-        if (count) count.textContent = fmt('selectedActivityCount', { count: pickerSelected.size });
-      };
+      container.onclick = pickerClick(container);
     }
     const visible = new Set(rows.map((a) => a.group + '|' + a.name));
     for (const b of container._pickerCards) b.hidden = !visible.has(b.dataset.action);
@@ -303,12 +368,18 @@ export function installSettings({ store, t, host = globalThis }) {
         return `<button class="rl-zone ${group === pickerGroup ? 'selected' : ''}" data-group="${esc(group)}" aria-label="${esc(groupLabel(group))}" title="${esc(groupLabel(group))}" style="left:${x / 5}%;top:${y / 10}%;width:${w / 5}%;height:${h / 10}%"></button>`;
       })
       .join('');
-    const actions = pickerSearch ? '' : pickerActions(rows);
-    return `<div class="rl-overlay"><section class="rl-dialog"><div class="rl-picker-head"><h2>${esc(t('chooseActivity'))}</h2><div class="rl-picker-controls"><select class="rl-select rl-picker-scope" data-picker-scope><option value="current" ${pickerScope === 'current' ? 'selected' : ''}>${esc(t('currentArea'))}</option><option value="all" ${pickerScope === 'all' ? 'selected' : ''}>${esc(t('allAreas'))}</option></select><div class="rl-action-search"><input class="rl-input" data-action-search value="${esc(pickerInput)}" placeholder="${esc(t('searchActivities'))}"></div><button data-act="searchActivities">${esc(t('searchButton'))}</button><span class="rl-grow"></span><button data-act="selectAll" ${!pickerSearch ? 'disabled' : ''}>${esc(t('selectAll'))}</button><button data-act="clearAll">${esc(t('clearAll'))}</button></div></div><div class="rl-dialog-body rl-picker-body"><div class="rl-body-map">${zoneHtml}</div><div class="rl-actions-wrap"><div class="rl-actions-title">${pickerScope === 'all' ? esc(t('allAreaActivities')) : fmt('availableForGroup', { group: esc(groupLabel(pickerGroup)) })}</div><div class="rl-actions">${actions}</div></div></div><div class="rl-dialog-foot"><span class="rl-grow rl-muted" data-picker-count>${fmt('selectedActivityCount', { count: pickerSelected.size })}</span><button class="primary" data-act="confirmPicker" ${!pickerSearch ? 'disabled' : ''}>${esc(t('confirmAdd'))}</button><button data-act="closeModal">${esc(t('cancel'))}</button></div></section></div>`;
+    const actions = pickerSearch || pickerSelectedOnly ? '' : pickerActions(rows);
+    const anyHint =
+      pickerMode === 'trigger' && !pickerInitial && !draft.trigger.matchNone
+        ? `<div class="rl-muted">${esc(t('allActivitiesHint'))}</div>`
+        : '';
+    return `<div class="rl-overlay"><section class="rl-dialog"><div class="rl-picker-head"><h2>${esc(t('chooseActivity'))}</h2><div class="rl-picker-controls"><select class="rl-select rl-picker-scope" data-picker-scope><option value="current" ${pickerScope === 'current' ? 'selected' : ''}>${esc(t('currentArea'))}</option><option value="all" ${pickerScope === 'all' ? 'selected' : ''}>${esc(t('allAreas'))}</option></select><div class="rl-action-search"><input class="rl-input" data-action-search value="${esc(pickerInput)}" placeholder="${esc(t('searchActivities'))}"></div><button data-act="searchActivities">${esc(t('searchButton'))}</button><span class="rl-grow"></span><button data-act="selectedOnly" class="${pickerSelectedOnly ? 'on' : ''}" aria-pressed="${pickerSelectedOnly}">${esc(t('showSelectedOnly'))}</button>${pickerMode === 'responseEdit' ? '' : `<button data-act="selectAll" ${!pickerSearch || pickerSelectedOnly ? 'disabled' : ''}>${esc(t('selectAll'))}</button>`}<button data-act="clearAll">${esc(t('clearAll'))}</button></div></div><div class="rl-dialog-body rl-picker-body"><div class="rl-body-map">${zoneHtml}</div><div class="rl-actions-wrap"><div class="rl-actions-title">${pickerSelectedOnly ? esc(t('showSelectedOnly')) : pickerScope === 'all' ? esc(t('allAreaActivities')) : fmt('availableForGroup', { group: esc(groupLabel(pickerGroup)) })}</div>${anyHint}<div class="rl-actions">${actions}</div></div></div><div class="rl-dialog-foot"><span class="rl-grow rl-muted" data-picker-count>${fmt('selectedActivityCount', { count: pickerSelected.size })}</span><button class="primary" data-act="confirmPicker" ${!pickerSearch ? 'disabled' : ''}>${esc(t(pickerMode === 'response' ? 'confirmAdd' : 'finish'))}</button><button data-act="closeModal">${esc(t('cancel'))}</button></div></section></div>`;
   }
   function modalHtml() {
     if (!modal) return '';
     if (modal.type === 'picker') return pickerHtml();
+    if (modal.type === 'activityPrompt')
+      return `<div class="rl-overlay"><section class="rl-dialog compact" role="alertdialog"><div class="rl-dialog-head"><h2>${esc(t('activityPromptTitle'))}</h2></div><div class="rl-dialog-body">${modal.error ? `<p role="alert">${esc(modal.error)}</p>` : ''}<p>${esc(t('activityPromptMessage'))}</p></div><div class="rl-dialog-foot"><span class="rl-grow"></span><button class="primary" data-act="enableActivities">${esc(t('enable'))}</button><button data-act="closeModal">${esc(t('keepDisabled'))}</button></div></section></div>`;
     if (modal.type === 'unsaved')
       return `<div class="rl-overlay"><section class="rl-dialog compact"><div class="rl-dialog-head"><h2>${esc(t('unsavedTitle'))}</h2></div><div class="rl-dialog-body"><p>${esc(t('unsavedMessage'))}</p></div><div class="rl-dialog-foot"><span class="rl-grow"></span><button class="primary" data-act="saveExit">${esc(t('saveExit'))}</button><button data-act="discardExit">${esc(t('discardExit'))}</button><button data-act="closeModal">${esc(t('cancel'))}</button></div></section></div>`;
     const titles = {
@@ -915,13 +986,28 @@ export function installSettings({ store, t, host = globalThis }) {
         }),
     );
   }
+  function applyTrigger(picked) {
+    const unique = (values) => [...new Set(values.filter(Boolean))];
+    // A pair for "any part" means the union cannot be limited by group.
+    draft.trigger.groups = picked.some((x) => !x.group) ? [] : unique(picked.map((x) => x.group));
+    draft.trigger.activities = unique(picked.map((x) => x.activity));
+    draft.trigger.pairs = picked;
+    // Removing the last action must not turn the rule into "react to everything".
+    if (picked.length) delete draft.trigger.matchNone;
+    else draft.trigger.matchNone = true;
+  }
   function bindPickerControls() {
     root.querySelectorAll('[data-act="picker"]').forEach(
       (b) =>
         (b.onclick = () => {
           pickerMode = b.dataset.mode;
           pickerScope = 'current';
-          pickerSelected = new Set();
+          // Editing a trigger starts from what it already contains; adding responses starts empty.
+          const pairs = pickerMode === 'trigger' ? triggerPairs(draft.trigger, host) : [];
+          pickerSelected = new Set(pairs.map((p) => `${p.group}|${p.activity}`));
+          pickerInitial = [...pickerSelected].sort().join('\n');
+          pickerSelectedOnly = false;
+          if (pairs[0]?.group) pickerGroup = canonicalGroup(pairs[0].group);
           pickerQuery = '';
           pickerInput = '';
           modal = { type: 'picker' };
@@ -932,6 +1018,7 @@ export function installSettings({ store, t, host = globalThis }) {
     if (ps)
       ps.onchange = () => {
         pickerScope = ps.value;
+        pickerSelectedOnly = false;
         pickerQuery = pickerInput;
         render();
       };
@@ -939,6 +1026,7 @@ export function installSettings({ store, t, host = globalThis }) {
       (b) =>
         (b.onclick = () => {
           pickerGroup = b.dataset.group;
+          pickerSelectedOnly = false;
           pickerScope = 'current';
           pickerQuery = pickerInput;
           render();
@@ -973,6 +1061,13 @@ export function installSettings({ store, t, host = globalThis }) {
           updatePickerResults();
         }),
     );
+    root.querySelectorAll('[data-act="selectedOnly"]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          pickerSelectedOnly = !pickerSelectedOnly;
+          render();
+        }),
+    );
     root.querySelectorAll('[data-act="selectAll"]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -992,6 +1087,7 @@ export function installSettings({ store, t, host = globalThis }) {
         draft.trigger.groups = [];
         draft.trigger.activities = [];
         delete draft.trigger.matchNone;
+        delete draft.trigger.pairs;
         pickerSelected.clear();
         render();
       };
@@ -999,13 +1095,10 @@ export function installSettings({ store, t, host = globalThis }) {
     root.querySelectorAll('[data-act="confirmPicker"]').forEach(
       (b) =>
         (b.onclick = () => {
-          const picked = [...pickerSelected].map((k) => {
-            const i = k.indexOf('|');
-            return { group: k.slice(0, i), activity: k.slice(i + 1) };
-          });
+          const picked = [...pickerSelected].map(splitKey);
           if (pickerMode === 'trigger') {
-            draft.trigger.groups = [...new Set(picked.map((x) => x.group))];
-            draft.trigger.activities = [...new Set(picked.map((x) => x.activity))];
+            // Closing without a change must not narrow an "all parts" rule to today's catalog.
+            if ([...pickerSelected].sort().join('\n') !== pickerInitial) applyTrigger(picked);
           } else if (pickerMode === 'responseEdit' && modal.responseIndex != null && picked[0]) {
             const old = draft.choices[modal.responseIndex];
             draft.choices[modal.responseIndex] = {
@@ -1052,6 +1145,11 @@ export function installSettings({ store, t, host = globalThis }) {
             s = draft.choices[i].steps[0];
           if (s.type === 'activity') {
             pickerMode = 'responseEdit';
+            pickerSelectedOnly = false;
+            pickerScope = 'current';
+            pickerGroup = canonicalGroup(s.group);
+            pickerQuery = '';
+            pickerInput = '';
             pickerSelected = new Set([`${s.group}|${s.activity}`]);
             modal = { type: 'picker', responseIndex: i };
             render();
@@ -1226,6 +1324,21 @@ export function installSettings({ store, t, host = globalThis }) {
         }),
     );
     root.querySelectorAll('[data-act="confirmModal"]').forEach((b) => (b.onclick = confirmModal));
+    root.querySelectorAll('[data-act="enableActivities"]').forEach(
+      (b) =>
+        (b.onclick = () => {
+          try {
+            enableActivityMessages();
+          } catch (error) {
+            console.warn('Responsive_Liko could not save the BC chat setting', error);
+            modal.error = String(error?.message ?? error);
+            render();
+            return;
+          }
+          modal = null;
+          flash('saved');
+        }),
+    );
     root.querySelectorAll('[data-act="discardExit"]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -1339,6 +1452,18 @@ export function installSettings({ store, t, host = globalThis }) {
       render();
     }
   }
+  // BC drops activity and orgasm messages before any plugin sees them while this chat option is off.
+  function enableActivityMessages() {
+    const settings = host.Player.ChatSettings;
+    settings.ShowActivities = true;
+    try {
+      if (host.ServerAccountUpdate?.QueueData) host.ServerAccountUpdate.QueueData({ ChatSettings: settings });
+      else host.ServerSend('AccountUpdate', { ChatSettings: settings });
+    } catch (error) {
+      settings.ShowActivities = false;
+      throw error;
+    }
+  }
   function position() {
     if (!root) return;
     const warning = root.querySelector('[data-engine-warning]');
@@ -1377,6 +1502,8 @@ export function installSettings({ store, t, host = globalThis }) {
     pickerQuery = '';
     pickerInput = '';
     pickerMode = 'trigger';
+    pickerSelectedOnly = false;
+    pickerInitial = '';
     notice = '';
   }
   function load() {
@@ -1385,6 +1512,8 @@ export function installSettings({ store, t, host = globalThis }) {
     root.className = 'rl-root';
     host.document.body.appendChild(root);
     if (!wardrobePending) resetView();
+    if (store.loaded && host.Player?.ChatSettings?.ShowActivities === false)
+      modal = { type: 'activityPrompt' };
     render();
   }
   function unload() {
