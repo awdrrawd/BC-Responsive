@@ -1,9 +1,8 @@
 {
-  "gameVersion": "R134",
-  "commit": "dcf8b3eb00649c8db67f09ef93d917c35b5f220e",
+  "gameVersion": "R135Beta2",
   "functions": {
     "ChatRoomAddCharacterToChatRoom": {
-      "hash": "45D8160A",
+      "hash": "9F71C55D",
       "file": "Screens/Online/ChatRoom/ChatRoom.js"
     },
     "ChatRoomAttemptLeave": {
@@ -27,7 +26,7 @@
       "file": "Screens/Online/ChatRoom/ChatRoom.js"
     },
     "CommonDrawAppearanceBuild": {
-      "hash": "A87EF679",
+      "hash": "1DA2DA01",
       "file": "Scripts/CommonDraw.js"
     },
     "ServerSend": {

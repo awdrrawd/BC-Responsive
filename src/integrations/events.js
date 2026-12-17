@@ -97,9 +97,14 @@ export function installEvents({
     }
   });
   sdk.hookFunction('ChatRoomAddCharacterToChatRoom', 0, (args, next) => {
-    const existed = host.ChatRoomCharacter.some((c) => c.MemberNumber === args[0]?.MemberNumber);
+    // R135 calls this as (OnlineCharacter, rawCharacterData), replaces a known member in place and returns
+    // without touching the roster when there is no room data. Only the member number of the first argument is used.
+    const member = args[0]?.MemberNumber;
+    const roster = () => (Array.isArray(host.ChatRoomCharacter) ? host.ChatRoomCharacter : []);
+    if (typeof member !== 'number') return next(args);
+    const existed = roster().some((c) => c.MemberNumber === member);
     const result = next(args);
-    const c = host.ChatRoomCharacter.find((c) => c.MemberNumber === args[0]?.MemberNumber);
+    const c = roster().find((c) => c.MemberNumber === member);
     if (
       !syncing &&
       !existed &&

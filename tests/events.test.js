@@ -140,3 +140,50 @@ test('slow leave is only reported when BC would actually start leaving', () => {
     ['slowLeave'],
   );
 });
+
+test('R135 ChatRoomAddCharacterToChatRoom: replaced members and rejected adds are not visitors', () => {
+  const hooks = new Map(),
+    submitted = [],
+    player = { MemberNumber: 1, IsSlow: () => false };
+  const host = {
+    CurrentScreen: 'ChatRoom',
+    ChatRoomData: { Name: 'Room', Character: [] },
+    Player: player,
+    ChatRoomCharacter: [player],
+    ChatRoomRegisterMessageHandler() {},
+    ChatRoomSync() {},
+    ChatRoomAddCharacterToChatRoom() {},
+    ServerSend() {},
+  };
+  const sdk = { hookFunction: (name, _priority, callback) => hooks.set(name, callback) };
+  installEvents({ sdk, submit: (event) => submitted.push(event), mouth: { receive() {} }, reset() {}, host });
+  const add = hooks.get('ChatRoomAddCharacterToChatRoom');
+  // Mirrors the R135 body: (newCharacter, newRawCharacter), early return without room data, replace in place.
+  const bcAdd = (newCharacter, raw) => {
+    if (host.ChatRoomData == null || newCharacter == null || raw == null) return;
+    const index = host.ChatRoomCharacter.findIndex((x) => x.MemberNumber == newCharacter.MemberNumber);
+    if (index >= 0) host.ChatRoomCharacter[index] = newCharacter;
+    else host.ChatRoomCharacter.push(newCharacter);
+  };
+  const first = { MemberNumber: 2 };
+  add([first, { MemberNumber: 2 }], (args) => bcAdd(...args));
+  assert.deepEqual(
+    submitted.map((e) => e.event),
+    ['visitor'],
+  );
+  // A character-data refresh replaces the object: the member is already present, so no second visitor event.
+  add([{ MemberNumber: 2 }, { MemberNumber: 2 }], (args) => bcAdd(...args));
+  assert.equal(submitted.length, 1);
+  // No raw data: BC adds nothing, so nothing is announced.
+  add([{ MemberNumber: 3 }, null], (args) => bcAdd(...args));
+  assert.equal(submitted.length, 1);
+  // Without room data BC returns early as well.
+  host.ChatRoomData = null;
+  add([{ MemberNumber: 4 }, { MemberNumber: 4 }], (args) => bcAdd(...args));
+  assert.equal(submitted.length, 1);
+  // A malformed first argument is passed through untouched.
+  let called = 0;
+  add([null, null], () => called++);
+  assert.equal(called, 1);
+  assert.equal(submitted.length, 1);
+});
