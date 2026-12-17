@@ -597,6 +597,10 @@
   font-size: 14px;
   margin-top: 4px;
 }
+.rl-picker-controls > button.on {
+  background: var(--light);
+  border-color: var(--rose);
+}
 .rl-action.on {
   background: var(--light);
   border-color: var(--rose);

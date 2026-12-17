@@ -28,7 +28,7 @@ test('conflict detection uses enabled settings, not presence or the shared engin
 test('Responsive keeps expressions but releases the LCE expression consumer', () => {
   const data = defaults();
   data.settings.enabled = true;
-  data.settings.reactions = true;
+  data.settings.expressions = true;
   const store = {
     data,
     active: { rules: [{ enabled: true, choices: [{ steps: [{ type: 'expression' }] }] }] },
@@ -59,12 +59,12 @@ test('warning follows Responsive switches even without saved expression rules', 
     Liko: { LCE: { getFeature: (key) => external[key] } },
   };
   data.settings.enabled = false;
-  data.settings.reactions = true;
+  data.settings.expressions = true;
   assert.deepEqual(expressionConflicts(store, host), []);
   data.settings.enabled = true;
-  data.settings.reactions = false;
+  data.settings.expressions = false;
   assert.deepEqual(expressionConflicts(store, host), []);
-  data.settings.reactions = true;
+  data.settings.expressions = true;
   assert.deepEqual(expressionConflicts(store, host), ['WCE', 'LCE']);
   rule.enabled = false;
   assert.deepEqual(expressionConflicts(store, host), ['WCE', 'LCE']);

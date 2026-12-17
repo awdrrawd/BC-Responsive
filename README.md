@@ -37,7 +37,7 @@ npm run check      # format:check + test + build，推送前一次跑完
 
 - **Pages 部署**（`.github/workflows/static.yml`）：推送到 `main` 時執行共用 i18n 副本檢查、格式檢查、測試、建置，並把 `dist/` 放到站台的 `dist/` 路徑（舊版已安裝的 loader 也讀這個路徑）、`loader.user.js`、`licenses/` 與 `assets/` 一併發佈。
 - **PR 檢查**（`.github/workflows/checks.yml`）：拒絕提交 `dist/`、共用 i18n 副本檢查、格式檢查、測試、建置，並在 PR 留言比較 bundle 大小（`scripts/bundle-size.mjs`，每次推送更新同一則）。
-- **共用 i18n 同步**（`.github/workflows/sync-i18n.yml`、`scripts/sync-i18n.mjs`）：`src/core/i18n-engine.js` 是 liko-Plugin-Repository 共用引擎的副本，來源與 SHA-256 記錄在 `scripts/i18n-source.json`，不可手動修改。只在手動執行（`workflow_dispatch` 或 `npm run sync:i18n`）時才下載；`npm run check:i18n` 驗證副本與記錄一致。
+- **共用 i18n 同步**（`.github/workflows/sync-i18n.yml`、`scripts/sync-i18n.mjs`）：`src/core/i18n-engine.js` 是 liko-Plugin-Repository 共用引擎的副本，來源與 SHA-256 記錄在 `scripts/i18n-source.json`，不可手動修改。只在手動執行（`workflow_dispatch` 或 `npm run sync:i18n`）時才下載；`npm run check:i18n` 驗證副本與記錄一致。手動觸發 workflow 時會比對上游與目前副本：相同就不做任何事，不同才跑完整檢查並開 PR（分支 `sync-i18n/<版本>-<sha>`），由維護者手動審查合併。
 - **Dependabot**（`.github/dependabot.yml`）：每週六上午（台北時間）檢查 npm 與 GitHub Actions，小版本與修補版合併成一個 PR；新版本發布滿 7 天才提出（安全性更新不受影響）。
 - **BC 函式掛鉤檢查**（`.github/workflows/bc-compat.yml`，步驟在 Bondage-College-Mirror 的共用 workflow；`scripts/check-bc-compat.mjs`，移植自 AEE）：每週一抓 Bondage Club 程式碼鏡像，比對 Responsive 透過 ModSDK 掛鉤的函式（`ServerSend`、`ChatRoomSync`、`CommonDrawAppearanceBuild` 等）：函式是否還存在、內容雜湊是否與 `scripts/bc-compat-baseline.json` 相同。有差異時開一則 `bc-compat` 議題，差異內容改變時更新內文並留言，差異消失後自動關閉（由 `scripts/bc-compat-issue.mjs` 處理），不會擋 PR 或部署。本機執行 `npm run check:bc -- --bc-dir <BC 原始碼>`；確認掛鉤仍正確後，加上 `--update` 重寫基準。檢查器本身由 `tests/bc-compat-check.test.js`、議題維護邏輯由 `tests/bc-compat-issue.test.js` 測試，該測試也確認基準恰好涵蓋程式實際掛鉤的函式。
 - **倉庫規則測試**（`tests/repo.test.js`）：`dist/` 必須在 `.gitignore`、workflow 發佈路徑必須與 loader 請求路徑一致、README 標題版本必須等於 `package.json`。
@@ -58,6 +58,9 @@ npm run check      # format:check + test + build，推送前一次跑完
 - 符合條件的一般回應合併後等機率選一組。按工具列「主回應」後點選回應列，每條規則限一個；選中者置頂、加上邊框及左上角向左旋轉 45 度的皇冠，再選同一條可取消。先執行主回應，50 ms 後再執行同規則選中的另一個回應；僅有主回應時只執行一次。延遲中的第二條也會在停用或離房時取消。
 - 語癖以按鈕依序選擇全部、僅聊天、僅悄悄話，以及弱、中、強、中毒四級嚴重度；觸發機率使用 0～100% 滑桿，不使用規則白名單。弱僅句尾；中固定句尾並隨機插入句中；強最多三次插入；中毒再替換 1～2 個字。依句長縮減，單字「好」中毒時可變成「喵」。多條適用語癖規則只抽一條，避免反覆堆疊；被遊戲阻擋送出時恢復原草稿。
 - 人體互動設定面板依部位列出已註冊動作，全部部位列出完整目錄，文字搜尋即時篩選；每次開啟面板建立一次已正規化的搜尋索引，輸入只更新結果區，不重建整個設定畫面；設定清單不受玩家此刻能否對自己執行動作影響，實際執行時才檢查權限與前置條件。
+- 「動作與事件回應」與「回應表情」是兩個獨立開關：前者控制文字、動作與特殊動作，後者只控制 `expression` 步驟。舊設定沒有「回應表情」時，沿用原開關的值，並開啟回應。
+- BC 的「显示交互动作&高潮」（`ChatSettings.ShowActivities`）關閉時，遊戲會在插件之前丟掉 Activity 訊息；開啟偏好設定頁時會詢問是否啟用。
+- 動作面板會帶入規則既有的勾選，可用「只看已勾選」移除。勾選結果存於 `trigger.pairs`（部位＋動作的精確組合）；舊版插件只讀 `activities`／`groups`，比對範圍會較寬。
 - 同一人的互動回應共用 300ms 冷卻（觸發及實際回應時更新），不同人互不阻擋；不再疊加規則去重或五秒動作限制。他人進房的歡迎（`visitor`）另有每人 15 秒冷卻，避免反覆進出被連續歡迎。自動互動附帶標記，支援此標記的新版插件不會再對它自動回應。第三方或舊版插件未必支援；300ms 冷卻本身不保證阻斷慢速迴圈。
 - 口型只影響本地繪製，不同步外觀。表情步驟會同步並在期限後有條件復原；重疊效果依疊層管理，各自到期不互相撤銷，HSC 控制期間讓位，LCE／WCE 引擎啟用時改為限時事件交由引擎到期。
 - 內建 EN、TW、CN、DE、FR、RU、UA 七種字表（`Translation/`），翻譯測試檢查鍵與插值參數一致。優先註冊到共用 i18n 引擎；引擎不存在時退回相容 Liko I18N v1 的簡易實作。

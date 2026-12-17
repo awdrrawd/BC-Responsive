@@ -49,3 +49,13 @@ test('automation files referenced by the docs exist', () => {
   ])
     assert.ok(existsSync(new URL(`../${file}`, import.meta.url)), file);
 });
+
+test('manual i18n sync only opens a PR when the downloaded engine differs', () => {
+  const workflow = read('.github/workflows/sync-i18n.yml');
+  assert.ok(workflow.includes('git diff --quiet'), 'compare before doing anything');
+  const pr = workflow.slice(workflow.indexOf('- name: Push branch and open PR'));
+  assert.ok(pr.includes("steps.sync.outputs.changed == 'true'"), 'PR step must be gated on a diff');
+  assert.ok(pr.includes('gh pr create') && !pr.includes('gh pr merge'), 'never auto-merge');
+  assert.ok(!workflow.includes('pull_request_target'));
+  assert.ok(!/uses: [^\n]+@(?:main|master|v\d)/.test(workflow), 'actions are pinned by commit SHA');
+});

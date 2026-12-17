@@ -9,6 +9,7 @@ export const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const DEFAULT_SETTINGS = Object.freeze({
   enabled: true,
   reactions: true,
+  expressions: true,
   mouth: false,
   interruption: false,
   bcx: true,
@@ -159,6 +160,13 @@ export function validatePersona(input) {
     for (const key of ['activities', 'groups'])
       if (t[key] !== undefined) assert(strings(t[key]), `Invalid ${key}`);
     if (t.members !== undefined) assert(members(t.members), 'Invalid members');
+    if (t.pairs !== undefined)
+      assert(
+        Array.isArray(t.pairs) &&
+          t.pairs.length <= 5000 &&
+          t.pairs.every((x) => object(x) && typeof x.group === 'string' && typeof x.activity === 'string'),
+        'Invalid activity pairs',
+      );
     if (t.self !== undefined) assert(typeof t.self === 'boolean', 'Invalid self condition');
     if (t.matchNone !== undefined) assert(typeof t.matchNone === 'boolean', 'Invalid empty filter');
     if (t.kind === 'event') {
@@ -264,6 +272,12 @@ export function validateData(v) {
     Number.isSafeInteger(result.starterVersion) && result.starterVersion >= 0,
     'Invalid starter version',
   );
+  // Before `expressions` existed, the single `reactions` switch was labelled "automatic expressions"
+  // but silenced every response. Keep that choice for expressions only, so replies work again.
+  if (result.settings.expressions === undefined && typeof result.settings.reactions === 'boolean') {
+    result.settings.expressions = result.settings.reactions;
+    result.settings.reactions = true;
+  }
   for (const k of Object.keys(DEFAULT_SETTINGS))
     assert(typeof result.settings[k] === 'boolean', `Invalid setting: ${k}`);
   assert(

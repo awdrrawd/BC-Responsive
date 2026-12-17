@@ -66,7 +66,7 @@ export function createAPI(namespace, store, host = globalThis) {
         expressions:
           usable &&
           settings.enabled &&
-          settings.reactions &&
+          settings.expressions &&
           !!store.active?.rules.some(
             (r) => r.enabled && r.choices.some((c) => c.steps.some((s) => s.type === 'expression')),
           ),

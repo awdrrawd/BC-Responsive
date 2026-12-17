@@ -122,13 +122,20 @@ export function start(namespace, host = globalThis) {
         !stopped &&
         store.loaded &&
         store.data.settings.enabled &&
-        store.data.settings.reactions &&
+        (store.data.settings.reactions || store.data.settings.expressions) &&
         host.CurrentScreen === 'ChatRoom' &&
         host.Player.MemberNumber === account &&
         event.room === events.roomKey() &&
         !host.Player.GhostList?.includes(event.actor) &&
         (event.event === 'leave' || host.ChatRoomCharacter.some((c) => c.MemberNumber === event.actor));
-      scheduler = createScheduler({ active: () => store.active, valid, execute: output.execute, report });
+      scheduler = createScheduler({
+        active: () => store.active,
+        valid,
+        execute: output.execute,
+        report,
+        // Expressions and replies have separate switches.
+        allowed: (step) => store.data.settings[step.type === 'expression' ? 'expressions' : 'reactions'],
+      });
       events = installEvents({
         sdk,
         submit: (e) => {
