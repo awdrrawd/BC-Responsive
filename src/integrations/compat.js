@@ -26,7 +26,7 @@ export function expressionEngines(host = globalThis) {
 
 // The warning follows feature switches, independent of saved persona rules.
 export function expressionConflicts(store, host = globalThis) {
-  if (!store.data.settings.enabled || !store.data.settings.reactions) return [];
+  if (!store.data.settings.enabled || !store.data.settings.expressions) return [];
   return expressionEngines(host);
 }
 

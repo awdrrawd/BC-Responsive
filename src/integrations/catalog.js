@@ -18,7 +18,7 @@ function activityLabelKeys(name, group, character) {
     ['ChatOther', 'ChatSelf'].map((direction) => `Label-${direction}-${candidate}-${name}`),
   );
 }
-export function activityLabel(name, group, host = globalThis, character = host.Player) {
+function translatedLabel(name, group, host, character) {
   for (const key of activityLabelKeys(name, group, character)) {
     let value;
     try {
@@ -30,8 +30,55 @@ export function activityLabel(name, group, host = globalThis, character = host.P
     const row = host.ActivityDictionary?.find?.((r) => Array.isArray(r) && r[0] === key && !missing(r[1]));
     if (row) return row[1];
   }
+}
+// Without a usable group (a rule covering all body parts) try the activity's own targets.
+export function activityLabel(name, group, host = globalThis, character = host.Player) {
+  let value = group ? translatedLabel(name, group, host, character) : undefined;
+  if (!value)
+    for (const pair of activityPairs(host)) {
+      if (pair.activity !== name) continue;
+      value = translatedLabel(name, pair.group, host, character);
+      if (value) break;
+    }
+  if (value) return value;
   if (name.startsWith('XSAct_')) return name.slice(6);
   return name.replace(/^[A-Za-z]{2,12}_/, '');
+}
+function registeredActivities(host) {
+  let activities;
+  try {
+    activities = host.AssetAllActivities?.(host.Player?.AssetFamily ?? 'Female3DCG');
+  } catch {
+    /* fallback */
+  }
+  return activities ?? host.ActivityFemale3DCG ?? [];
+}
+const targetGroups = (a) =>
+  [a.Target, a.TargetSelf === true ? a.Target : a.TargetSelf].flat().filter((g) => typeof g === 'string');
+// Every registered (body part, activity) combination, without the cost of building labels.
+export function activityPairs(host = globalThis) {
+  const found = new Map();
+  for (const a of registeredActivities(host))
+    if (typeof a?.Name === 'string')
+      for (const group of targetGroups(a)) found.set(`${group}|${a.Name}`, { group, activity: a.Name });
+  return [...found.values()];
+}
+// The (body part, activity) pairs a saved trigger stands for, so the action panel can show them as ticked.
+export function triggerPairs(trigger, host = globalThis) {
+  if (trigger.matchNone) return [];
+  if (trigger.pairs?.length) return trigger.pairs;
+  const activities = trigger.activities ?? [],
+    groups = trigger.groups ?? [];
+  if (!activities.length && !groups.length) return [];
+  const result = activityPairs(host).filter(
+    (p) =>
+      (!activities.length || activities.includes(p.activity)) && (!groups.length || groups.includes(p.group)),
+  );
+  // Keep activities whose mod is not loaded (or that are not registered on these parts).
+  for (const activity of activities)
+    if (!result.some((p) => p.activity === activity))
+      for (const group of groups.length ? groups : ['']) result.push({ group, activity });
+  return result;
 }
 const originalLabels = new WeakMap();
 function gameOriginalLabels(host) {
@@ -72,13 +119,7 @@ export function activitySearchLabels(name, group, host = globalThis, character =
   return [...labels];
 }
 function* catalogRows(host = globalThis, selectedGroup = null) {
-  let activities;
-  try {
-    activities = host.AssetAllActivities?.(host.Player?.AssetFamily ?? 'Female3DCG');
-  } catch {
-    /* fallback */
-  }
-  activities ??= host.ActivityFemale3DCG ?? [];
+  const activities = registeredActivities(host);
   const result = new Map();
   const legacy = new Map(
     (host.ActivityDictionary ?? [])
@@ -99,10 +140,7 @@ function* catalogRows(host = globalThis, selectedGroup = null) {
     return resolved.get(key);
   };
   for (const a of activities) {
-    const groups = [a.Target, a.TargetSelf === true ? a.Target : a.TargetSelf]
-      .flat()
-      .filter((g) => typeof g === 'string');
-    for (const group of groups)
+    for (const group of targetGroups(a))
       if (
         (!selectedGroup || canonicalGroup(group) === canonicalGroup(selectedGroup)) &&
         typeof a.Name === 'string' &&
