@@ -368,3 +368,55 @@ test('mouth animation yields only the player face to HSC', () => {
     mouth.clear();
   }
 });
+
+test('mouth animation restores R135 proxy items without deleting their Property', () => {
+  // R135 builds items with AppearanceItem.fromAsset(): a Proxy that throws when `Property` is deleted or
+  // assigned a nullish value. The draw hook must never trip that, whether or not Expression existed before.
+  const watched = new Set(['Asset', 'Color', 'Difficulty', 'Property']);
+  const guarded = (target) =>
+    new Proxy(target, {
+      set(t, key, value, receiver) {
+        if (value == null && watched.has(key)) throw new TypeError(`Cannot assign nullish ${String(key)}`);
+        return Reflect.set(t, key, value, receiver);
+      },
+      deleteProperty(t, key) {
+        if (watched.has(key)) throw new TypeError(`Cannot delete ${String(key)}`);
+        return Reflect.deleteProperty(t, key);
+      },
+    });
+  const asset = { Group: { AllowExpression: ['Open', 'HalfOpen'] } };
+  const cases = [
+    ['no Expression yet', guarded({ Asset: asset, Property: {} }), undefined],
+    ['no Property at all', guarded({ Asset: asset }), undefined],
+    ['Expression already set', guarded({ Asset: asset, Property: { Expression: 'HalfOpen' } }), 'HalfOpen'],
+  ];
+  const originalSetTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = () => 0;
+  try {
+    for (const [label, item, expected] of cases) {
+      let hook;
+      const me = { MemberNumber: 2, mouth: item };
+      const host = {
+        Player: { MemberNumber: 1 },
+        CurrentScreen: 'ChatRoom',
+        ChatRoomCharacter: [me],
+        CharacterRefresh() {},
+        InventoryGet: (c) => c.mouth,
+      };
+      const mouth = createMouth({
+        sdk: { hookFunction: (_n, _p, fn) => (hook = fn) },
+        owns: () => true,
+        host,
+      });
+      mouth.receive({ Type: 'Chat' }, me, 'hello');
+      let drawn;
+      assert.doesNotThrow(() => hook([me], () => (drawn = me.mouth.Property.Expression)), label);
+      assert.ok(drawn, `${label}: the animated mouth is drawn`);
+      assert.equal(me.mouth.Property.Expression, expected, `${label}: the original value comes back`);
+      assert.ok(Object.hasOwn(me.mouth.Property, 'Expression') === (expected !== undefined), label);
+      mouth.clear();
+    }
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
