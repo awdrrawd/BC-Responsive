@@ -20,17 +20,18 @@ export function createMouth({ sdk, owns, host = globalThis }) {
     if (!state) return next(args);
     const item = host.InventoryGet(args[0], 'Mouth');
     if (!item) return next(args);
-    const property = item.Property;
-    const hadExpression = property && Object.hasOwn(property, 'Expression');
-    const previous = property?.Expression;
+    const hadExpression = item.Property && Object.hasOwn(item.Property, 'Expression');
+    const previous = item.Property?.Expression;
     item.Property ??= {};
-    item.Property.Expression = state.value;
+    // R135 items are Proxies that throw on `delete item.Property` or a nullish assignment, and BC
+    // itself always keeps `Property` an object. Leave that object in place and only undo our own key.
+    const property = item.Property;
+    property.Expression = state.value;
     try {
       return next(args);
     } finally {
-      if (!property) delete item.Property;
-      else if (!hadExpression) delete item.Property.Expression;
-      else item.Property.Expression = previous;
+      if (hadExpression) property.Expression = previous;
+      else delete property.Expression;
     }
   });
   return {
