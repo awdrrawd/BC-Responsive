@@ -22,7 +22,7 @@
     "docs:check": "node scripts/docs-map.mjs"
   },
   "devDependencies": {
-    "acorn": "^8.19.0",
+    "acorn": "^8.19.2",
     "esbuild": "0.28.2",
     "prettier": "^3.10.2"
   },
