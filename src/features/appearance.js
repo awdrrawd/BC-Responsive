@@ -1,5 +1,4 @@
 import { clone, ID } from '../core/model.js';
-export const ANIMATION_GROUPS = ['HairAccessory2', 'TailStraps', 'Wings'];
 export function animationState(track, state) {
   return state === 'B' && track.stateB.sameAsset
     ? { ...track.stateB, asset: track.stateA.asset }

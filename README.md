@@ -1,4 +1,6 @@
-# Responsive_Liko 0.1.4
+# Responsive_Liko
+
+**中文** | [English](README.en.md)
 
 獨立的 BC 插件。設定頁是疊在遊戲 2000×1000 Canvas 上的 DOM 介面（依 Canvas 實際尺寸縮放），離開按鈕固定在 `(1815,75,90,90)`。
 
@@ -6,32 +8,17 @@
 
 `dist/` 是建置產物，**不提交進倉庫**：`main.js`（極小入口，負責防重複載入）與 `app-<hash>.js`（實際程式）由 GitHub Actions 在 `main` 更新時建置並部署到 Pages。本機可隨時 `npm run build`，但產物被 `.gitignore` 排除，不會造成提交差異。
 
-## 安裝與建置
+## 安裝
 
-兩種安裝方式擇一，避免同時開啟不同版本：
+- **正式版**：安裝根目錄的 `loader.user.js`（或 <https://awdrrawd.github.io/BC-Responsive/loader.user.js>，已設定 `@updateURL`）。它從 GitHub Pages 的 `https://awdrrawd.github.io/BC-Responsive/dist/main.js` 載入（加時間戳避免舊快取，失敗會再試一次）。
+- **其他插件管理器**：直接載入上述 `main.js`（一般 `<script>` 即可，它會以相對路徑載入同目錄的 `app-<hash>.js`）。`dist/` 不提交進倉庫，所以沒有 jsDelivr 的 `gh/...@main/dist` 可用。
+- **本機測試版**：見下方[本地測試](#本地測試)。請勿和正式版同時開啟。
 
-- **正式 loader**：安裝根目錄的 `loader.user.js`，從 GitHub Pages 的 `https://awdrrawd.github.io/BC-Responsive/dist/main.js` 載入（加時間戳避免舊快取，失敗會再試一次）。Pages 由 Actions 部署，不需要手動推送建置產物；loader 本身也發佈在 `https://awdrrawd.github.io/BC-Responsive/loader.user.js`，已設定 `@updateURL`。
-- **本機測試 loader**：在根目錄執行 `npm run dev`，再安裝 `loader.local.user.js`。每次重新整理 BC，都從 `http://127.0.0.1:5175/main.js` 載入。`npm run dev` 會監看原始碼並自動重建，存檔後重新整理即可。
+載入後在偏好設定內開啟 **Responsive_Liko**。新安裝預設停用，先匯入／建立人格，再啟用。舊版 Responsive 請先停用，避免兩份回覆引擎重複發送。
 
-載入後在偏好設定內開啟 **Responsive_Liko**。`npm run build` 只建立 `dist/`（`main.js`、`app-<hash>.js` 及各自的 `.map`，並自動清掉舊的 app 檔），不會修改任何 loader。正式與本機 loader 是獨立、人工維護的入口。
+ModSDK 不打包在插件內，使用 BC 本身載入的 `Scripts/lib/bcmodsdk.min.js`（`window.bcModSdk`，1.2.0）。插件若比它早執行，會先等待 SDK 出現再啟動。
 
-其他插件管理器可載入 `https://awdrrawd.github.io/BC-Responsive/dist/main.js`（一般 `<script>` 即可，它會自行以相對路徑載入同目錄的 `app-<hash>.js`）。因為不再提交 `dist/`，沒有 jsDelivr 的 `gh/...@main/dist` 可用。等待腳本完成後，可用 `window.Liko?.Responsive_Liko?.getState()` 確認初始化；重複載入會由插件自身阻止。
-
-Loader 可防止重複載入，載入失敗時會在 console 記錄原因。`window.Liko.Responsive_LikoLoader` 提供下載狀態；引擎就緒狀態仍以 `window.Liko.Responsive_Liko.getState()` 為準。本機來源若被瀏覽器限制，需依瀏覽器提示處理 localhost 連線權限。
-
-新安裝預設停用，先匯入／建立人格，再啟用。舊版 Responsive 請先停用，避免兩份回覆引擎重複發送。
-
-需要 Node.js 22 以上（`package.json` 的 `engines`；CI 使用 Node 24）。
-
-```sh
-npm ci --ignore-scripts
-npm test
-npm run build      # 產生 dist/（不提交）
-npm run dev        # 監看建置 + 預覽伺服器
-npm run check      # format:check + test + build，推送前一次跑完
-```
-
-預覽頁：`http://127.0.0.1:5175`。重複執行時會辨識並沿用同一專案的預覽服務，重新整理即可讀取最新建置；若埠被其他程式或舊版預覽占用，會提示先在原視窗按 Ctrl+C，並保留原服務。這是 BC API 模擬畫面，不連線、不向遊戲發送訊息。
+用 `window.Liko?.Responsive_Liko?.getState()` 可確認初始化。`window.Liko.Responsive_LikoLoader` 提供下載狀態；重複載入會被阻止，載入失敗時在 console 記錄原因。
 
 ## 自動化
 
@@ -39,8 +26,8 @@ npm run check      # format:check + test + build，推送前一次跑完
 - **PR 檢查**（`.github/workflows/checks.yml`）：拒絕提交 `dist/`、共用 i18n 副本檢查、格式檢查、測試、建置，並在 PR 留言比較 bundle 大小（`scripts/bundle-size.mjs`，每次推送更新同一則）。
 - **共用 i18n 同步**（`.github/workflows/sync-i18n.yml`、`scripts/sync-i18n.mjs`）：`src/core/i18n-engine.js` 是 liko-Plugin-Repository 共用引擎的副本，來源與 SHA-256 記錄在 `scripts/i18n-source.json`，不可手動修改。只在手動執行（`workflow_dispatch` 或 `npm run sync:i18n`）時才下載；`npm run check:i18n` 驗證副本與記錄一致。手動觸發 workflow 時會比對上游與目前副本：相同就不做任何事，不同才跑完整檢查並開 PR（分支 `sync-i18n/<版本>-<sha>`），由維護者手動審查合併。
 - **Dependabot**（`.github/dependabot.yml`）：每週六上午（台北時間）檢查 npm 與 GitHub Actions，小版本與修補版合併成一個 PR；新版本發布滿 7 天才提出（安全性更新不受影響）。
-- **BC 函式掛鉤檢查**（`.github/workflows/bc-compat.yml`，步驟在 Bondage-College-Mirror 的共用 workflow；`scripts/check-bc-compat.mjs`，移植自 AEE）：每週一抓 Bondage Club 程式碼鏡像，比對 Responsive 透過 ModSDK 掛鉤的函式（`ServerSend`、`ChatRoomSync`、`CommonDrawAppearanceBuild` 等）：函式是否還存在、內容雜湊是否與 `scripts/bc-compat-baseline.json` 相同。有差異時開一則 `bc-compat` 議題，差異內容改變時更新內文並留言，差異消失後自動關閉（由 `scripts/bc-compat-issue.mjs` 處理），不會擋 PR 或部署。本機執行 `npm run check:bc -- --bc-dir <BC 原始碼>`；確認掛鉤仍正確後，加上 `--update` 重寫基準。檢查器本身由 `tests/bc-compat-check.test.js`、議題維護邏輯由 `tests/bc-compat-issue.test.js` 測試，該測試也確認基準恰好涵蓋程式實際掛鉤的函式。
-- **倉庫規則測試**（`tests/repo.test.js`）：`dist/` 必須在 `.gitignore`、workflow 發佈路徑必須與 loader 請求路徑一致、README 標題版本必須等於 `package.json`。
+- **BC 函式掛鉤檢查**（`.github/workflows/bc-compat.yml`，步驟在 Bondage-College-Mirror 的共用 workflow；`scripts/check-bc-compat.mjs`，移植自 AEE）：每週一抓 Bondage Club 程式碼鏡像，比對 Responsive 透過 ModSDK 掛鉤的函式（`ServerSend`、`ChatRoomSync`、`CommonDrawAppearanceBuild` 等）：函式是否還存在、內容雜湊是否與 `scripts/bc-compat-baseline.json` 相同。有差異時開一則 `bc-compat` 議題，差異內容改變時更新內文並留言，差異消失後自動關閉（由 `scripts/bc-compat-issue.mjs` 處理），不會擋 PR 或部署。本機執行 `npm run check:bc -- --bc-dir <BC 原始碼>`；確認掛鉤仍正確後，加上 `--update` 重寫基準。檢查器本身由 `tests/bc-compat-check.test.js`、議題維護邏輯由 `tests/bc-compat-issue.test.js` 測試，該測試也確認掛鉤名稱都是字串常值（基準是否過期由每週檢查回報，不擋 PR）。
+- **倉庫規則測試**（`tests/repo.test.js`）：workflow 發佈路徑必須與 loader 請求路徑一致、依賴授權全文必須隨站台發佈。
 
 首次改成不提交 `dist/` 時，需要把已追蹤的產物從索引移除（檔案仍留在本機）：`git rm -r --cached dist`，再提交。同時到 GitHub 倉庫 Settings → Pages，把 Source 設為 **GitHub Actions**。
 
@@ -54,7 +41,7 @@ npm run check      # format:check + test + build，推送前一次跑完
 - 各部位 A／B 可選物件，或按「更衣室設定」使用角色副本調整顏色與物件支援的座標、屬性；在更衣室確認後返回原設定視窗，取消則不保存。動畫結束停在 A，取消執行則恢復原先外觀。
 - 動作名稱參考 QuickInteraction，直接讀取遊戲 `ActivityDictionaryText` 與模組註冊的遊戲字典；英文原文讀取遊戲 CSV 快取。PTT 動作列表只作為搜尋字形對照的參考，不提供翻譯、別名或分類搜尋。
 - 動作搜尋參考 AEE 的 `searchText.ts`：NFKC、大小寫與繁簡正規化，忽略空白及分隔符號，先檢查完整包含，再按字元順序做模糊比對；保留原目錄順序。依 PTT 原檔整理的 74 筆繁體 → 簡體對照（`src/integrations/action-variants.json`，由 `scripts/build-action-variants.ps1` 以本機 `TEMP/` 參考檔產生）（例如撥 → 拨；繁簡相同的字直接原樣比對，不列入表內）讓「拨动铃铛」「撥動鈴鐺」「拨動铃铛」皆可匹配遊戲的同一名稱，也可用遊戲英文原文或動作 ID 搜尋。執行時不需 PTT 檔案。
-- 進階 JSON 支援限時 expression 與同組多步驟。
+- 匯入的 JSON 可帶限時 expression 與同組多步驟；設定頁編輯多步驟回應時只改第一步，其餘保留。
 - 符合條件的一般回應合併後等機率選一組。按工具列「主回應」後點選回應列，每條規則限一個；選中者置頂、加上邊框及左上角向左旋轉 45 度的皇冠，再選同一條可取消。先執行主回應，50 ms 後再執行同規則選中的另一個回應；僅有主回應時只執行一次。延遲中的第二條也會在停用或離房時取消。
 - 語癖以按鈕依序選擇全部、僅聊天、僅悄悄話，以及弱、中、強、中毒四級嚴重度；觸發機率使用 0～100% 滑桿，不使用規則白名單。弱僅句尾；中固定句尾並隨機插入句中；強最多三次插入；中毒再替換 1～2 個字。依句長縮減，單字「好」中毒時可變成「喵」。多條適用語癖規則只抽一條，避免反覆堆疊；被遊戲阻擋送出時恢復原草稿。
 - 人體互動設定面板依部位列出已註冊動作，全部部位列出完整目錄，文字搜尋即時篩選；每次開啟面板建立一次已正規化的搜尋索引，輸入只更新結果區，不重建整個設定畫面；設定清單不受玩家此刻能否對自己執行動作影響，實際執行時才檢查權限與前置條件。
@@ -67,7 +54,7 @@ npm run check      # format:check + test + build，推送前一次跑完
 
 ## 舊人格匯入
 
-主設定 → 匯入 → 貼上 → 解析預覽 → 新增匯入人格。匯入不會自動切換，也不覆蓋同名人格；同名自動加尾碼。
+主設定 → 匯入 → 貼上 → 儲存，即新增匯入的人格。匯入不會自動切換，也不覆蓋同名人格；同名自動加尾碼。
 
 - 支援 `BCResponsive-master` 的 LZString/Base64 人格（name/responses）及 V2 personalities 容器。
 - 支援本版 Base64 匯出包；為了除錯也保留匯入本版原始 JSON 的能力。
@@ -81,24 +68,28 @@ npm run check      # format:check + test + build，推送前一次跑完
 
 ## 組合回應
 
-一般編輯器每行一條隨機回應。進階 JSON 以整條規則編輯；切換到 JSON 之前會保留尚未保存的欄位。
+一般編輯器每筆回應只有一個步驟。多步驟、限時表情等組合可寫成人格 JSON，再用「匯入」加入（設定頁沒有 JSON 編輯器）。
 
-以下為進房後問候並擁抱的規則。`Hug` 與部位需以當前遊戲的動作目錄為準；執行前會重新檢查可用性，無法執行則跳過並記錄原因。
+以下人格包含一條規則：進房後問候並擁抱。`Hug` 與部位需以當前遊戲的動作目錄為準；執行前會重新檢查可用性，無法執行則跳過並記錄原因。
 
 ```json
 {
-  "id": "welcome-friend",
-  "name": "歡迎朋友",
-  "enabled": true,
-  "trigger": { "kind": "event", "event": "join", "members": [12345] },
-  "delayMs": 5000,
-  "dedupeMs": 0,
-  "choices": [
+  "name": "歡迎人格",
+  "rules": [
     {
-      "id": "hello-hug",
-      "steps": [
-        { "type": "chat", "text": "歡迎，{other}！" },
-        { "type": "activity", "activity": "Hug", "group": "ItemArms" }
+      "id": "welcome-friend",
+      "name": "歡迎朋友",
+      "enabled": true,
+      "trigger": { "kind": "event", "event": "visitor" },
+      "delayMs": 5000,
+      "choices": [
+        {
+          "id": "hello-hug",
+          "steps": [
+            { "type": "chat", "text": "歡迎，{other}！" },
+            { "type": "activity", "activity": "Hug", "group": "ItemArms" }
+          ]
+        }
       ]
     }
   ]
@@ -144,4 +135,51 @@ BCX 預先檢查是保守阻擋：發言限制／必用詞／指定聲音等規�
 
 ## 授權
 
-新增程式沿用上層 MIT 授權。依賴 ModSDK 1.2.0（Jomshir98，MIT）、LZString 1.5.0（Pieroxy，MIT）。建置輸出包含依賴，授權全文見 `licenses/`（也隨 Pages 發佈），產物開頭另有指引註解。
+本專案採 MIT 授權。建置輸出包含 LZString 1.5.0（Pieroxy，MIT）；ModSDK 由 BC 提供，僅作為測試與離線預覽的開發依賴。授權全文見 `licenses/`（也隨 Pages 發佈），產物開頭另有指引註解。
+
+## 本地測試
+
+需要 Node.js 22 以上（CI 使用 Node 24）。所有指令都在倉庫根目錄執行。
+
+### 1. 安裝與自動測試
+
+```sh
+npm ci --ignore-scripts                 # 依 package-lock.json 安裝
+npm test                                # 全部測試
+node --test tests/engine.test.js        # 只跑單一測試檔
+npm run build                           # 產生 dist/（不提交）
+npm run check                           # format:check + test + build，推送前跑一次
+npm run format                          # 自動排版
+```
+
+### 2. 離線預覽（不需開遊戲）
+
+```sh
+npm run dev
+```
+
+開啟 <http://127.0.0.1:5175>。這是 BC API 的模擬畫面，不連線、不向遊戲發送訊息。`npm run dev` 會監看原始碼並自動重建，存檔後重新整理即可。Windows 也可直接執行 `run_dev.bat`。
+
+同一專案重複執行會沿用既有的預覽服務；若埠被其他程式或舊版預覽占用，請先在原視窗按 Ctrl+C。
+
+### 3. 在遊戲內測試
+
+1. 保持 `npm run dev` 執行。
+2. 停用正式版 loader，在腳本管理器安裝 `loader.local.user.js`。
+3. 重新整理 BC，插件會從 `http://127.0.0.1:5175/main.js` 載入。瀏覽器若詢問本機網路權限，請允許。
+4. 先在合適的測試房驗證，原人格請先匯出備份。
+
+### 4. 其他檢查
+
+```sh
+npm run check:i18n     # 共用 i18n 引擎副本是否與記錄一致
+npm run docs:check     # 文件連結與架構圖（只列警告）
+npm run docs:map       # 新增、刪除或移動檔案後更新架構圖
+```
+
+比對 BC 掛鉤函式是否變動（需要 BC 原始碼）：
+
+```sh
+git clone --depth 1 --branch bondageclub https://github.com/awdrrawd/Bondage-College-Mirror.git ../bc-source
+npm run check:bc -- --bc-dir ../bc-source
+```

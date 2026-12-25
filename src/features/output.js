@@ -1,4 +1,4 @@
-import { ID } from '../core/model.js';
+import { ID, isCommandText } from '../core/model.js';
 import { allowedActivity } from '../integrations/catalog.js';
 import { checkBCX } from '../integrations/bcx.js';
 import { snapshotItem, wearState, animationState } from './appearance.js';
@@ -66,7 +66,7 @@ export function createOutput({ store, host = globalThis, owns, report, sdk }) {
       return;
     }
     // Never reinterpret imported text as a command. Emotes have their own explicit type.
-    if (step.type === 'chat' && /^[\/!*(@.]/.test(text)) {
+    if (step.type === 'chat' && isCommandText(text)) {
       report('Command-like chat skipped; use Emote/Action for narration.');
       return;
     }
@@ -85,7 +85,8 @@ export function createOutput({ store, host = globalThis, owns, report, sdk }) {
       store.data.settings.interruption &&
       target < 0 &&
       draft.trim() &&
-      !/^[\/!*(@.]|^https?:/i.test(draft.trimStart());
+      !isCommandText(draft.trimStart()) &&
+      !/^https?:/i.test(draft.trimStart());
     host.ChatRoomSetTarget(-1);
     try {
       host.ElementValue(

@@ -17,7 +17,7 @@ const TYPE_BY_DIR = {
   assets: 'UI',
 };
 // 這些文件是「現況」說明，路徑必須存在；其餘 docs 是依日期的歷史紀錄，會提到已移除的檔案，不檢查。
-export const CURRENT_DOCS = ['README.md', 'docs/architecture-review.md'];
+export const CURRENT_DOCS = ['README.md', 'README.en.md', 'docs/architecture-review.md'];
 const BEGIN = '// BEGIN GENERATED: folders';
 const END = '// END GENERATED';
 const PATH_PATTERN = new RegExp(

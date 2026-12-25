@@ -25,11 +25,10 @@ test('localized tables contain no English placeholders except reviewed shared te
   };
   for (const [lang, allowed] of Object.entries(shared)) {
     const table = (await import(`../Translation/${lang}.js`)).default;
+    // Only new English placeholders fail; translating a shared term later needs no test update.
     assert.deepEqual(
-      Object.keys(en)
-        .filter((key) => table[key] === en[key])
-        .sort(),
-      allowed.sort(),
+      Object.keys(en).filter((key) => table[key] === en[key] && !allowed.includes(key)),
+      [],
       `${lang}: review untranslated or legitimately shared terms`,
     );
   }

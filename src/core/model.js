@@ -6,6 +6,9 @@ export const clone = (value) => JSON.parse(JSON.stringify(value));
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() ?? `rl-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 export const object = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+export const ANIMATION_GROUPS = Object.freeze(['HairAccessory2', 'TailStraps', 'Wings']);
+// Text that BC would read as a command, emote or out-of-character remark rather than speech.
+export const isCommandText = (text) => /^[\/!*(@.]/.test(text);
 const DEFAULT_SETTINGS = Object.freeze({
   enabled: true,
   reactions: true,
@@ -226,10 +229,7 @@ export function validatePersona(input) {
           );
           assert(new Set(tracks.map((x) => x.group)).size === tracks.length, 'Duplicate animation group');
           for (const track of tracks) {
-            assert(
-              ['HairAccessory2', 'TailStraps', 'Wings'].includes(track.group),
-              'Invalid animation group',
-            );
+            assert(ANIMATION_GROUPS.includes(track.group), 'Invalid animation group');
             for (const state of [track.stateA, track.stateB]) {
               assert(
                 object(state) && typeof state.asset === 'string' && !!state.asset,

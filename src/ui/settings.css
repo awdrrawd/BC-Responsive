@@ -399,6 +399,9 @@
   padding: 8px 9px 8px 14px;
   background: white;
 }
+.rl-root .rl-rule[hidden] {
+  display: none;
+}
 .rl-rule-main {
   height: 61px !important;
   border: 0 !important;

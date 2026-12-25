@@ -3,10 +3,9 @@ import { createAnimationPreview } from './animation-preview.js';
 import { bindClearableInputs } from './input-controls.js';
 import CSS from './settings.css';
 import { createActivityPicker } from './activity-picker.js';
-import { ID, clone, persona, rule, uid, supportsRuleMembers } from '../core/model.js';
-import { exportPersona, importPersonas } from '../core/import.js';
-import preferenceIcon from '../../assets/preference-icon.svg';
-import exitIcon from '../../assets/exit-icon.svg';
+import { ANIMATION_GROUPS, ID, clone, persona, rule, uid, supportsRuleMembers } from '../core/model.js';
+import { exportPersona, importPersonas, withUniqueNames } from '../core/import.js';
+import { ICON, preferenceIcon, exitIcon } from './icons.js';
 import {
   canonicalGroup,
   activityLabel,
@@ -16,23 +15,7 @@ import {
 } from '../integrations/catalog.js';
 import { searchActivities } from '../integrations/search.js';
 import { drawingContext } from './canvas.js';
-import {
-  ANIMATION_GROUPS,
-  snapshotItem,
-  editAppearanceState,
-  animationState,
-} from '../features/appearance.js';
-
-const svg = (path) =>
-  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="${path}"/></svg>`;
-const ICON = {
-  crown: svg('M3 6l4 4 5-7 5 7 4-4-2 13H5L3 6Zm2 10h14'),
-  edit: svg('M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z'),
-  trash: svg('M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6'),
-  copy: svg('M8 8h12v13H8zM16 8V3H3v13h5'),
-  paste: svg('M9 4H5v17h14V4h-4M9 2h6v5H9z'),
-  close: svg('M18 6 6 18M6 6l12 12'),
-};
+import { snapshotItem, editAppearanceState, animationState } from '../features/appearance.js';
 
 export function installSettings({ store, t, host = globalThis }) {
   const animationPreview = createAnimationPreview(host);
@@ -181,21 +164,28 @@ export function installSettings({ store, t, host = globalThis }) {
       return `<div class="rl-field"><span>${esc(t('min'))}</span><input class="rl-input rl-number" type="number" min="0" max="100" data-field="min" value="${r.trigger.min ?? 0}"></div><div class="rl-field"><span>${esc(t('max'))}</span><input class="rl-input rl-number" type="number" min="0" max="100" data-field="max" value="${r.trigger.max ?? 100}"></div>`;
     return `<div class="rl-field"><span>${esc(t('roomEvent'))}</span></div><div class="rl-segments">${['join', 'leave', 'slowLeave', 'visitor'].map((x) => `<button class="${r.trigger.event === x ? 'on' : ''}" data-trigger-value="event" data-value="${x}">${esc(t(x))}</button>`).join('')}</div><div class="rl-field"><span>${esc(t('roomScope'))}</span></div><div class="rl-segments"><button class="${r.trigger.roomMode !== 'named' ? 'on' : ''}" data-trigger-value="roomMode" data-value="any">${esc(t('anyRoom'))}</button><button class="${r.trigger.roomMode === 'named' ? 'on' : ''}" data-trigger-value="roomMode" data-value="named">${esc(t('namedRooms'))}</button></div>${r.trigger.roomMode === 'named' ? `<input class="rl-input" data-field="roomNames" value="${esc(r.trigger.roomNames?.join(', ') || '')}" placeholder="${esc(t('roomNamesPlaceholder'))}">` : ''}`;
   }
+  const matchesRuleQuery = (name) => name.toLowerCase().includes(ruleQuery.toLowerCase());
+  // Only toggle visibility: re-rendering would replace the search box while the player is typing.
+  function filterRuleList() {
+    let visible = 0;
+    for (const row of root.querySelectorAll('.rl-rule')) {
+      row.hidden = !matchesRuleQuery(row.querySelector('b').textContent);
+      if (!row.hidden) visible++;
+    }
+    root.querySelector('[data-rule-empty]').hidden = visible > 0;
+  }
   function rulesHtml() {
     ensureDraft();
     const p = active();
-    const shown = p.rules.filter(
-      (r) =>
-        (filter === 'all' || r.trigger.kind === filter) &&
-        r.name.toLowerCase().includes(ruleQuery.toLowerCase()),
-    );
+    const shown = p.rules.filter((r) => filter === 'all' || r.trigger.kind === filter);
     const list =
       shown
         .map(
           (r) =>
-            `<div class="rl-rule ${r.id === selectedRuleId ? 'active' : ''} ${ruleDeleteMode ? 'delete-active' : ''}" data-id="${esc(r.id)}">${ruleDeleteMode ? `<button class="danger rl-rule-trash" data-act="deleteRuleRow">${ICON.trash}</button>` : ''}<button class="rl-rule-main rl-grow" data-act="selectRule"><span><b>${esc(r.name)}</b><small>${esc(t(r.trigger.kind))} · ${r.choices.length} ${esc(t('responseCount'))}</small></span></button><span data-act="toggleRule">${sw(r.enabled, true)}</span></div>`,
+            `<div class="rl-rule ${r.id === selectedRuleId ? 'active' : ''} ${ruleDeleteMode ? 'delete-active' : ''}" data-id="${esc(r.id)}" ${matchesRuleQuery(r.name) ? '' : 'hidden'}>${ruleDeleteMode ? `<button class="danger rl-rule-trash" data-act="deleteRuleRow">${ICON.trash}</button>` : ''}<button class="rl-rule-main rl-grow" data-act="selectRule"><span><b>${esc(r.name)}</b><small>${esc(t(r.trigger.kind))} · ${r.choices.length} ${esc(t('responseCount'))}</small></span></button><span data-act="toggleRule">${sw(r.enabled, true)}</span></div>`,
         )
-        .join('') || `<div class="rl-muted">${esc(t('empty'))}</div>`;
+        .join('') +
+      `<div class="rl-muted" data-rule-empty ${shown.some((r) => matchesRuleQuery(r.name)) ? 'hidden' : ''}>${esc(t('empty'))}</div>`;
     const r = activeRule(),
       editingRule = r && inlineEdit?.type === 'rule' && inlineEdit.id === r.id;
     let editor = `<div class="rl-muted">${esc(t('selectRuleHint'))}</div>`;
@@ -383,7 +373,7 @@ export function installSettings({ store, t, host = globalThis }) {
     if (modal.type === 'unsaved')
       return `<div class="rl-overlay"><section class="rl-dialog compact"><div class="rl-dialog-head"><h2>${esc(t('unsavedTitle'))}</h2></div><div class="rl-dialog-body"><p>${esc(t('unsavedMessage'))}</p></div><div class="rl-dialog-foot"><span class="rl-grow"></span><button class="primary" data-act="saveExit">${esc(t('saveExit'))}</button><button data-act="discardExit">${esc(t('discardExit'))}</button><button data-act="closeModal">${esc(t('cancel'))}</button></div></section></div>`;
     const titles = {
-      name: modal.mode === 'new' ? t('addPersona') : modal.mode === 'rule' ? t('renameRule') : t('rename'),
+      name: t('addPersona'),
       confirm: t('confirmDelete'),
       transfer: t(modal.mode),
       text: t(modal.index == null ? 'newTextResponse' : 'editTextResponse'),
@@ -530,25 +520,34 @@ export function installSettings({ store, t, host = globalThis }) {
   function dirty() {
     return !!sessionBaseline && JSON.stringify(contentOf(active())) !== JSON.stringify(sessionBaseline);
   }
+  // Returns false, keeping the draft, when the rule is rejected (invalid value, too large, send failed).
   function commitDraft() {
-    if (!draft) return;
-    store.update((d) => {
-      const p = d.personas.find((x) => x.id === active().id),
-        i = p.rules.findIndex((x) => x.id === draft.id);
-      p.rules[i] = clone(draft);
-    });
+    if (!draft) return true;
+    try {
+      store.update((d) => {
+        const p = d.personas.find((x) => x.id === active().id),
+          i = p.rules.findIndex((x) => x.id === draft.id);
+        p.rules[i] = clone(draft);
+      });
+    } catch (error) {
+      console.warn('Responsive_Liko rule save', error);
+      showNotice(String(error?.message ?? error), 5000);
+      return false;
+    }
     draft = clone(active().rules.find((r) => r.id === selectedRuleId));
+    return true;
   }
   let noticeTimer;
-  function flash(key) {
+  function showNotice(text, ms) {
     clearTimeout(noticeTimer);
-    notice = t(key);
+    notice = text;
     render();
     noticeTimer = setTimeout(() => {
       notice = '';
       render();
-    }, 1600);
+    }, ms);
   }
+  const flash = (key) => showNotice(t(key), 1600);
   function parseMembers(value) {
     return [
       ...new Set(
@@ -561,6 +560,15 @@ export function installSettings({ store, t, host = globalThis }) {
       ),
     ];
   }
+  function leaveRules() {
+    if (dirty()) modal = { type: 'unsaved' };
+    else {
+      page = 'home';
+      draft = null;
+      sessionBaseline = null;
+    }
+    render();
+  }
   function bind() {
     bindResponseControls();
     bindPersonaControls();
@@ -570,14 +578,14 @@ export function installSettings({ store, t, host = globalThis }) {
     bindDialogControls();
     bindClearableInputs(root, host, t('clearText'));
   }
+  function readAnimationField(target, el) {
+    const key = el.dataset.animationField;
+    target[key] = key === 'count' ? Number(el.value) : el.value;
+  }
   function bindResponseControls() {
-    root.querySelectorAll('[data-animation-field]').forEach(
-      (el) =>
-        (el.oninput = () => {
-          modal[el.dataset.animationField] =
-            el.dataset.animationField === 'count' ? Number(el.value) : el.value;
-        }),
-    );
+    root
+      .querySelectorAll('[data-animation-field]')
+      .forEach((el) => (el.oninput = () => readAnimationField(modal, el)));
 
     root.querySelectorAll('[data-act="primaryMode"]').forEach(
       (b) =>
@@ -683,15 +691,7 @@ export function installSettings({ store, t, host = globalThis }) {
       (b) =>
         (b.onclick = () => {
           if (page === 'home') host.PreferenceSubscreenExtensionsClear?.();
-          else if (dirty()) {
-            modal = { type: 'unsaved' };
-            render();
-          } else {
-            page = 'home';
-            draft = null;
-            sessionBaseline = null;
-            render();
-          }
+          else leaveRules();
         }),
     );
     root.querySelectorAll('[data-setting]').forEach(
@@ -774,25 +774,10 @@ export function installSettings({ store, t, host = globalThis }) {
       };
       inline.onblur = () => finish(true);
     }
-    root.querySelectorAll('[data-act="renameCard"]').forEach((b) => {
-      b.onclick = () => {
-        const id = b.closest('.rl-card-wrap').dataset.id,
-          p = store.data.personas.find((x) => x.id === id);
-        modal = { type: 'name', mode: 'persona', id, value: p.name };
-        render();
-      };
-    });
-    root.querySelectorAll('[data-act="renamePersona"]').forEach(
-      (b) =>
-        (b.onclick = () => {
-          modal = { type: 'name', mode: 'persona', id: active().id, value: active().name };
-          render();
-        }),
-    );
     root.querySelectorAll('[data-act="newPersona"]').forEach(
       (b) =>
         (b.onclick = () => {
-          modal = { type: 'name', mode: 'new', value: t('newPersonaDefault') };
+          modal = { type: 'name', value: t('newPersonaDefault') };
           render();
         }),
     );
@@ -835,12 +820,12 @@ export function installSettings({ store, t, host = globalThis }) {
     if (rs)
       rs.oninput = () => {
         ruleQuery = rs.value;
-        render();
+        filterRuleList();
       };
     root.querySelectorAll('[data-act="selectRule"]').forEach(
       (b) =>
         (b.onclick = () => {
-          if (dirty()) commitDraft();
+          if (dirty() && !commitDraft()) return;
           primaryMode = false;
           selectedRuleId = b.closest('.rl-rule').dataset.id;
           draft = null;
@@ -857,14 +842,13 @@ export function installSettings({ store, t, host = globalThis }) {
             const r = d.personas.find((p) => p.id === active().id).rules.find((x) => x.id === id);
             r.enabled = !r.enabled;
           });
-          draft = null;
           render();
         }),
     );
     root.querySelectorAll('[data-act="newRule"]').forEach(
       (b) =>
         (b.onclick = () => {
-          if (dirty()) commitDraft();
+          if (dirty() && !commitDraft()) return;
           const r = rule();
           r.name = t('newRule');
           store.update((d) => d.personas.find((p) => p.id === active().id).rules.push(r));
@@ -900,17 +884,10 @@ export function installSettings({ store, t, host = globalThis }) {
           render();
         }),
     );
-    root.querySelectorAll('[data-act="renameRule"]').forEach(
-      (b) =>
-        (b.onclick = () => {
-          modal = { type: 'name', mode: 'rule', id: selectedRuleId, value: draft.name };
-          render();
-        }),
-    );
     root.querySelectorAll('[data-act="saveRule"]').forEach(
       (b) =>
         (b.onclick = () => {
-          commitDraft();
+          if (!commitDraft()) return;
           sessionBaseline = clone(contentOf(active(), null));
           flash('saved');
         }),
@@ -957,21 +934,7 @@ export function installSettings({ store, t, host = globalThis }) {
         (el.onchange = () => {
           const k = el.dataset.field,
             v = el.value;
-          if (k === 'kind') {
-            draft.trigger = {
-              kind: v,
-              members: [],
-              ...(v === 'activity'
-                ? { activities: [], groups: [], self: false }
-                : v === 'orgasm'
-                  ? { outcome: 'Any' }
-                  : v === 'spicer'
-                    ? { min: 0, max: 100 }
-                    : v === 'speech'
-                      ? { channel: 'all', chance: 100, severity: 'weak' }
-                      : { event: 'join', roomMode: 'any', roomNames: [] }),
-            };
-          } else if (['min', 'max', 'chance'].includes(k)) {
+          if (['min', 'max', 'chance'].includes(k)) {
             draft.trigger[k] = Math.max(0, Math.min(100, Number(v) || 0));
             el.value = draft.trigger[k];
             return;
@@ -995,6 +958,11 @@ export function installSettings({ store, t, host = globalThis }) {
     // Removing the last action must not turn the rule into "react to everything".
     if (picked.length) delete draft.trigger.matchNone;
     else draft.trigger.matchNone = true;
+  }
+  // The editors change the first step only; imported responses may carry more, which must survive.
+  function replaceFirstStep(index, step) {
+    const old = draft.choices[index];
+    draft.choices[index] = { id: old.id, always: old.always ?? false, steps: [step, ...old.steps.slice(1)] };
   }
   function bindPickerControls() {
     root.querySelectorAll('[data-act="picker"]').forEach(
@@ -1100,12 +1068,7 @@ export function installSettings({ store, t, host = globalThis }) {
             // Closing without a change must not narrow an "all parts" rule to today's catalog.
             if ([...pickerSelected].sort().join('\n') !== pickerInitial) applyTrigger(picked);
           } else if (pickerMode === 'responseEdit' && modal.responseIndex != null && picked[0]) {
-            const old = draft.choices[modal.responseIndex];
-            draft.choices[modal.responseIndex] = {
-              id: old.id,
-              always: old.always ?? false,
-              steps: [{ type: 'activity', ...picked[0] }],
-            };
+            replaceFirstStep(modal.responseIndex, { type: 'activity', ...picked[0] });
           } else
             picked.forEach((x) => draft.choices.push({ id: uid(), steps: [{ type: 'activity', ...x }] }));
           modal = null;
@@ -1248,17 +1211,7 @@ export function installSettings({ store, t, host = globalThis }) {
       };
     }
     const captureAnimation = () =>
-      root.querySelectorAll('[data-animation-field]').forEach((el) => {
-        modal[el.dataset.animationField] = ['count', 'intervalMs'].includes(el.dataset.animationField)
-          ? Number(el.value)
-          : el.value;
-      });
-    root.querySelectorAll('[data-animation-field]').forEach(
-      (el) =>
-        (el.onchange = () => {
-          captureAnimation();
-        }),
-    );
+      root.querySelectorAll('[data-animation-field]').forEach((el) => readAnimationField(modal, el));
     root.querySelectorAll('[data-animation-message-type]').forEach(
       (b) =>
         (b.onclick = () => {
@@ -1359,8 +1312,8 @@ export function installSettings({ store, t, host = globalThis }) {
     root.querySelectorAll('[data-act="saveExit"]').forEach(
       (b) =>
         (b.onclick = () => {
-          commitDraft();
           modal = null;
+          if (!commitDraft()) return;
           draft = null;
           sessionBaseline = null;
           page = 'home';
@@ -1374,9 +1327,7 @@ export function installSettings({ store, t, host = globalThis }) {
     try {
       if (m.type === 'name') {
         if (!value) return;
-        if (m.mode === 'new') store.update((d) => d.personas.push(persona(value, host.Player?.MemberNumber)));
-        else if (m.mode === 'rule') draft.name = value;
-        else store.update((d) => (d.personas.find((p) => p.id === m.id).name = value));
+        store.update((d) => d.personas.push(persona(value, host.Player?.MemberNumber)));
       } else if (m.type === 'confirm' && m.mode === 'rule') {
         if (draft?.id === m.id) draft = null;
         store.update((d) => {
@@ -1392,21 +1343,15 @@ export function installSettings({ store, t, host = globalThis }) {
         });
       } else if (m.type === 'transfer') {
         const parsed = importPersonas(value);
-        store.update((d) => d.personas.push(...parsed.personas));
+        store.update((d) => d.personas.push(...withUniqueNames(parsed.personas, d.personas)));
       } else if (m.type === 'text') {
-        const choice = {
-          id: m.index == null ? uid() : draft.choices[m.index].id,
-          steps: [{ type: m.responseType, text: value }],
-        };
-        if (m.index == null) draft.choices.push(choice);
-        else draft.choices[m.index] = { ...choice, always: draft.choices[m.index].always ?? false };
+        const step = { type: m.responseType, text: value };
+        if (m.index == null) draft.choices.push({ id: uid(), steps: [step] });
+        else replaceFirstStep(m.index, step);
       } else if (m.type === 'animation') {
         const seconds = root.querySelector('[data-animation-seconds]');
         if (seconds) m.intervalMs = Number(seconds.value) * 1000;
-        for (const el of root.querySelectorAll('[data-animation-field]'))
-          m[el.dataset.animationField] = ['count', 'intervalMs'].includes(el.dataset.animationField)
-            ? Number(el.value)
-            : el.value;
+        root.querySelectorAll('[data-animation-field]').forEach((el) => readAnimationField(m, el));
         for (const track of m.tracks) if (track.stateB.sameAsset) track.stateB.asset = track.stateA.asset;
         if (!m.tracks.length || m.tracks.some((x) => !x.stateA.asset || !x.stateB.asset))
           throw Error(t('chooseAnimationGroup'));
@@ -1419,21 +1364,16 @@ export function installSettings({ store, t, host = globalThis }) {
           m.intervalMs > 120000
         )
           throw Error(t('invalidAnimation'));
-        const choice = {
-          id: m.index == null ? uid() : draft.choices[m.index].id,
-          steps: [
-            {
-              type: 'animation',
-              tracks: clone(m.tracks),
-              count: m.count,
-              intervalMs: m.intervalMs,
-              messageType: m.messageType,
-              text: m.text,
-            },
-          ],
+        const step = {
+          type: 'animation',
+          tracks: clone(m.tracks),
+          count: m.count,
+          intervalMs: m.intervalMs,
+          messageType: m.messageType,
+          text: m.text,
         };
-        if (m.index == null) draft.choices.push(choice);
-        else draft.choices[m.index] = { ...choice, always: draft.choices[m.index].always ?? false };
+        if (m.index == null) draft.choices.push({ id: uid(), steps: [step] });
+        else replaceFirstStep(m.index, step);
       } else if (m.type === 'lists') {
         const input = root.querySelector('[data-list]');
         if (input) m[input.dataset.list] = input.value;
@@ -1534,15 +1474,7 @@ export function installSettings({ store, t, host = globalThis }) {
     click() {},
     exit() {
       if (page === 'home') unload();
-      else if (dirty()) {
-        modal = { type: 'unsaved' };
-        render();
-      } else {
-        page = 'home';
-        draft = null;
-        sessionBaseline = null;
-        render();
-      }
+      else leaveRules();
     },
     unload,
   });

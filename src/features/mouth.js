@@ -1,3 +1,4 @@
+import { isCommandText } from '../core/model.js';
 import { hscExpressionGroups, lceFeatureEnabled } from '../integrations/compat.js';
 export function createMouth({ sdk, owns, host = globalThis }) {
   const animations = new Map();
@@ -44,7 +45,8 @@ export function createMouth({ sdk, owns, host = globalThis }) {
         !sender ||
         hscHoldsMouth(sender) ||
         !message?.trim() ||
-        /^[\/!*(@.]|^https?:/i.test(message.trimStart())
+        isCommandText(message.trimStart()) ||
+        /^https?:/i.test(message.trimStart())
       )
         return;
       const existing = animations.get(sender.MemberNumber);
