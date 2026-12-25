@@ -34,7 +34,7 @@ test('main.js claims the namespace synchronously and a second load is a no-op', 
   await runBuild({ outdir, log() {} });
   const main = await readFile(join(outdir, 'main.js'), 'utf8');
   const loaded = [];
-  const sandbox = { console: { info() {}, error() {} } };
+  const sandbox = { console: { info() {}, error() {} }, bcModSdk: {} };
   sandbox.globalThis = sandbox;
   // vm cannot run import() without a module linker; stub it by rewriting the call.
   const source = main.replace(/import\("([^"]+)"\)/, (_, file) => `__import(${JSON.stringify(file)})`);
@@ -47,6 +47,29 @@ test('main.js claims the namespace synchronously and a second load is a no-op', 
   assert.ok(sandbox.Liko.Responsive_Liko, 'namespace is claimed before the chunk finishes loading');
   vm.runInContext(source, context);
   assert.equal(loaded.length, 1, 'the duplicate load does not import the app again');
+});
+
+test('main.js waits for BC ModSDK instead of bundling it or failing', async (t) => {
+  const outdir = await tempBuild(t);
+  await runBuild({ outdir, log() {} });
+  const main = await readFile(join(outdir, 'main.js'), 'utf8');
+  const loaded = [];
+  let retry;
+  const sandbox = { console: { info() {}, warn() {}, error() {} }, setTimeout: (fn) => (retry = fn) };
+  sandbox.globalThis = sandbox;
+  sandbox.__import = (file) => {
+    loaded.push(file);
+    return new Promise(() => {});
+  };
+  const context = vm.createContext(sandbox);
+  vm.runInContext(
+    main.replace(/import\("([^"]+)"\)/, (_, file) => `__import(${JSON.stringify(file)})`),
+    context,
+  );
+  assert.equal(loaded.length, 0, 'the app is not loaded before ModSDK exists');
+  sandbox.bcModSdk = {};
+  retry();
+  assert.equal(loaded.length, 1);
 });
 
 test('rebuilding removes stale hashed chunks but nothing else is kept', async (t) => {

@@ -133,6 +133,16 @@ export function importPersonas(text, lz = globalThis.LZString) {
   });
   return { format, personas, warnings: [...new Set(warnings)] };
 }
+// Imports are added next to existing personas; give a repeated name a suffix so the two stay distinguishable.
+export function withUniqueNames(personas, existing) {
+  const taken = new Set(existing.map((p) => p.name));
+  return personas.map((p) => {
+    let name = p.name;
+    for (let n = 2; taken.has(name); n++) name = `${p.name.slice(0, 100 - ` (${n})`.length)} (${n})`;
+    taken.add(name);
+    return { ...p, name };
+  });
+}
 export function exportPersona(p, lz = globalThis.LZString) {
   if (!lz?.compressToBase64) throw new Error('Base64 compressor unavailable');
   return lz.compressToBase64(

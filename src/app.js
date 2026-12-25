@@ -1,4 +1,3 @@
-import 'bondage-club-mod-sdk';
 import LZString from 'lz-string';
 import { ID, VERSION } from './core/model.js';
 import { createStore } from './core/store.js';

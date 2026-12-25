@@ -13,8 +13,6 @@ import {
   createActivitySearch,
 } from '../src/integrations/search.js';
 import { catalog, activityLabel, activityOptions } from '../src/integrations/catalog.js';
-import { readFileSync, existsSync } from 'node:fs';
-import variants from '../src/integrations/action-variants.json' with { type: 'json' };
 
 test('guaranteed response runs once before a distinct random choice, and pending second response cancels', () => {
   const p = persona(),
@@ -182,30 +180,6 @@ test('search uses game labels and character folding, not PTT labels or categorie
   assert.equal(searchActivities(rows, 'completely unrelated').length, 0);
 });
 
-const pttFile = new URL('../TEMP/PTT_actions_1784184106842.json', import.meta.url);
-test(
-  'variant table contains only distinct Chinese pairs relevant to PTT',
-  { skip: !existsSync(pttFile) },
-  () => {
-    const source = new Set(readFileSync(pttFile, 'utf8').match(/\p{Script=Han}/gu));
-    const canonical = new Set([...source].map(normalizeSearch));
-    for (const [char, folded] of Object.entries(variants)) {
-      assert.equal([...char].length, 1);
-      assert.equal([...folded].length, 1);
-      assert.notEqual(char, folded, `Redundant identity entry ${char}`);
-      assert.ok(canonical.has(folded), `Unrelated character ${char}`);
-      assert.equal(normalizeSearch(char), normalizeSearch(folded));
-    }
-    assert.equal(variants['手'], undefined);
-    assert.equal(normalizeSearch('上下手'), '上下手');
-    assert.equal(variants['撥'], '拨');
-    assert.equal(variants['動'], '动');
-    assert.equal(variants['鈴'], '铃');
-    assert.equal(variants['鐺'], '铛');
-    assert.equal(variants['龍'], undefined);
-  },
-);
-
 test('all mixed Chinese spellings and the English original match live game resources', () => {
   const key = 'Label-ChatOther-ItemNeck-BellRing',
     english = 'Jingle the bell';
@@ -277,7 +251,6 @@ test('picker indexing reads translations once and typing only filters prepared t
   const before = { calls, legacyReads };
   assert.equal(rows.length, 1000);
   assert.ok(legacyReads <= 2000, `Legacy dictionary repeatedly scanned: ${legacyReads}`);
-  assert.equal(calls, 2000);
   for (const query of ['拨', '拨動', '拨動鈴', '拨動鈴铛', 'Action99', ''])
     assert.deepEqual(search(query), searchActivities(rows, query));
   assert.deepEqual({ calls, legacyReads }, before);

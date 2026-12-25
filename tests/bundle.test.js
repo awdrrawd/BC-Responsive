@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import LZString from 'lz-string';
 import { defaults, ID, rule } from '../src/core/model.js';
@@ -158,6 +159,9 @@ test('bundled plugin registers with ModSDK and handles a visitor through actual 
   sandbox.ChatRoomCharacter = [sandbox.Player];
   const context = vm.createContext(sandbox);
   vm.runInContext('let MainCanvas = globalThis.__drawing;', context);
+  // Like the game page: ModSDK is a separate script that BC loads before any mod.
+  const sdk = new URL('../node_modules/bondage-club-mod-sdk/dist/bcmodsdk.js', import.meta.url);
+  vm.runInContext(readFileSync(sdk, 'utf8'), context);
   // Bundle the current sources in memory: dist/ is a build artifact and may be absent or stale.
   const script = await bundleSingleFile();
   vm.runInContext(script, context);

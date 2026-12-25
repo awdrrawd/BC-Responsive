@@ -18,14 +18,24 @@ if (existing) {
     // mod registration or hooks may already exist and must not be duplicated: keep the namespace, marked failed.
     if (release && globalThis.Liko.Responsive_Liko === namespace) delete globalThis.Liko.Responsive_Liko;
   };
-  import('./app.js').then(
-    ({ start }) => {
-      try {
-        start(namespace);
-      } catch (error) {
-        fail(error, false);
-      }
-    },
-    (error) => fail(error, true),
-  );
+  const load = () =>
+    import('./app.js').then(
+      ({ start }) => {
+        try {
+          start(namespace);
+        } catch (error) {
+          fail(error, false);
+        }
+      },
+      (error) => fail(error, true),
+    );
+  // ModSDK is not bundled: BC loads it itself (Scripts/lib/bcmodsdk.min.js). A plugin manager may run
+  // this file before that script has executed, so wait for the global instead of failing for good.
+  let waited = 0;
+  const whenSdkReady = () => {
+    if (globalThis.bcModSdk) return load();
+    if (++waited === 60) console.warn('Responsive_Liko is still waiting for BC ModSDK (window.bcModSdk)');
+    setTimeout(whenSdkReady, 500);
+  };
+  whenSdkReady();
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import LZString from 'lz-string';
-import { MAX_IMPORT_BYTES, importPersonas, exportPersona } from '../src/core/import.js';
+import { MAX_IMPORT_BYTES, importPersonas, exportPersona, withUniqueNames } from '../src/core/import.js';
 import { persona, rule, validateData, defaults } from '../src/core/model.js';
 test('legacy compressed persona preserves rules, chat/action, placeholders and inactive state', () => {
   const original = {
@@ -109,4 +109,16 @@ test('an import file is limited to 180 KB, measured in UTF-8 bytes', () => {
   const wide = JSON.stringify({ name: 'x', rules: [], pad: '中'.repeat(MAX_IMPORT_BYTES / 3) });
   assert.ok(wide.length < MAX_IMPORT_BYTES);
   assert.throws(() => importPersonas(wide, LZString), /Import too large/);
+});
+test('imported personas with a taken name get a suffix within the name limit', () => {
+  const names = (list, existing) => withUniqueNames(list, existing).map((p) => p.name);
+  assert.deepEqual(names([persona('A'), persona('A'), persona('B')], [persona('A')]), [
+    'A (2)',
+    'A (3)',
+    'B',
+  ]);
+  const long = 'x'.repeat(100);
+  const [renamed] = names([persona(long)], [persona(long)]);
+  assert.equal(renamed.length, 100);
+  assert.ok(renamed.endsWith(' (2)'));
 });

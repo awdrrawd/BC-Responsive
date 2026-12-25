@@ -1,8 +1,9 @@
+import { isCommandText } from '../core/model.js';
 // Modify outgoing speech before BC performs its usual speech processing.
 // `blocked` lists [start, end) UTF-16 ranges (BC's OOC sections) that must stay untouched.
 export function petSpeech(text, phrases, severity, random = Math.random, blocked = []) {
   phrases = phrases.map((x) => x.trim()).filter(Boolean);
-  if (!phrases.length || !text.trim() || /^[\/!*(@.]/.test(text.trimStart()) || /https?:\/\//i.test(text))
+  if (!phrases.length || !text.trim() || isCommandText(text.trimStart()) || /https?:\/\//i.test(text))
     return text;
   const chars = [...text];
   const protectedAt = [];

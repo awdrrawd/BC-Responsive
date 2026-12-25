@@ -1,6 +1,7 @@
 const missing = (s) =>
   typeof s !== 'string' || !s || /MISSING (?:TEXT|ACTIVITY)|STRING_RETRIEVAL_FAILED/.test(s);
-const LABEL_GROUP = {
+// Sub-slots that share the wording and the clickable zone of a main body part.
+const GROUP_ALIAS = {
   ItemMouth2: 'ItemMouth',
   ItemMouth3: 'ItemMouth',
   ItemNeckAccessories: 'ItemNeck',
@@ -9,11 +10,12 @@ const LABEL_GROUP = {
   ItemTorso2: 'ItemTorso',
   ItemHandheld: 'ItemHands',
 };
+export const canonicalGroup = (group) => GROUP_ALIAS[group] ?? group;
 function activityLabelKeys(name, group, character) {
   const sexGroup = character?.HasPenis?.()
     ? ({ ItemVulva: 'ItemPenis', ItemVulvaPiercings: 'ItemGlans' }[group] ?? group)
     : group;
-  const groups = [...new Set([sexGroup, group, LABEL_GROUP[group]].filter(Boolean))];
+  const groups = [...new Set([sexGroup, group, GROUP_ALIAS[group]].filter(Boolean))];
   return groups.flatMap((candidate) =>
     ['ChatOther', 'ChatSelf'].map((direction) => `Label-${direction}-${candidate}-${name}`),
   );
@@ -180,14 +182,20 @@ export async function activityOptionsAsync(host = globalThis, cancelled = () => 
   }
   return rows.sort((a, b) => a.label.localeCompare(b.label));
 }
-export function allowedActivity(target, name, group, host = globalThis) {
-  const old = target.FocusGroup;
+// BC's activity queries read FocusGroup, so set it for the query only and always put it back.
+function withFocusGroup(character, group, host, query) {
+  const old = character.FocusGroup;
   try {
-    target.FocusGroup = host.AssetGroupGet?.(target.AssetFamily, group) ?? { Name: group };
-    return host.ActivityAllowedForGroup(target, group)?.find((a) => a.Activity?.Name === name);
+    character.FocusGroup = host.AssetGroupGet?.(character.AssetFamily, group) ?? { Name: group };
+    return query();
   } finally {
-    target.FocusGroup = old;
+    character.FocusGroup = old;
   }
+}
+export function allowedActivity(target, name, group, host = globalThis) {
+  return withFocusGroup(target, group, host, () =>
+    host.ActivityAllowedForGroup(target, group)?.find((a) => a.Activity?.Name === name),
+  );
 }
 
 // Keep this list aligned with BC's interactive target groups.  The geometry
@@ -220,16 +228,6 @@ export const BODY_GROUPS = [
   'ItemFeet',
   'ItemBoots',
 ];
-const GROUP_ALIAS = {
-  ItemMouth2: 'ItemMouth',
-  ItemMouth3: 'ItemMouth',
-  ItemNeckAccessories: 'ItemNeck',
-  ItemNeckRestraints: 'ItemNeck',
-  ItemNipplesPiercings: 'ItemNipples',
-  ItemTorso2: 'ItemTorso',
-  ItemHandheld: 'ItemHands',
-};
-export const canonicalGroup = (group) => GROUP_ALIAS[group] ?? group;
 
 // Settings describe future interactions, so do not apply the player's current
 // self-target, equipment, distance or permission prerequisites to this list.
@@ -261,10 +259,10 @@ export function bodyZones(character, host = globalThis) {
 // A third-party prerequisite throwing is expected now and then; say so once per group and message, not on every query.
 const warnedPrerequisites = new Set();
 function allowedActivities(character, physical, host) {
-  const old = character.FocusGroup;
   try {
-    character.FocusGroup = host.AssetGroupGet?.(character.AssetFamily, physical) ?? { Name: physical };
-    return Array.from(host.ActivityAllowedForGroup?.(character, physical) ?? []);
+    return withFocusGroup(character, physical, host, () =>
+      Array.from(host.ActivityAllowedForGroup?.(character, physical) ?? []),
+    );
   } catch (error) {
     const key = `${physical}|${error?.message ?? error}`;
     if (!warnedPrerequisites.has(key)) {
@@ -272,8 +270,6 @@ function allowedActivities(character, physical, host) {
       console.warn(`Responsive_Liko activity prerequisite failed for ${physical}`, error);
     }
     return [];
-  } finally {
-    character.FocusGroup = old;
   }
 }
 

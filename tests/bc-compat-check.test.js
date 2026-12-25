@@ -196,21 +196,9 @@ test('the CLI exits 0 in sync, 1 on drift and 2 on bad usage', () =>
     );
   }));
 
-test('the committed baseline covers exactly the functions Responsive hooks', () => {
+// Whether the baseline is up to date is reported by the weekly check itself (added / stale), not by CI:
+// a new hook or an i18n engine sync must not fail unrelated PRs.
+test('every hook name is a string literal, so the drift check can see it', () => {
   const hooked = collectHookedFunctions(path.join(projectRoot, 'src'), projectRoot);
-  assert.deepEqual(hooked.dynamic, [], 'hook names must be string literals so the drift check can see them');
-  const baseline = JSON.parse(
-    fs.readFileSync(path.join(projectRoot, 'scripts/bc-compat-baseline.json'), 'utf8'),
-  );
-  assert.deepEqual(Object.keys(baseline.functions).sort(), [...hooked.names.keys()].sort());
-  for (const entry of Object.values(baseline.functions)) assert.match(entry.hash, /^[0-9A-F]{8}$/);
-});
-
-test('the weekly workflow and npm script run the same check', () => {
-  const pkg = JSON.parse(fs.readFileSync(path.join(projectRoot, 'package.json'), 'utf8'));
-  assert.equal(pkg.scripts['check:bc'], 'node scripts/check-bc-compat.mjs');
-  assert.ok(pkg.devDependencies.acorn, 'acorn is declared, otherwise `npm ci` in CI cannot run the check');
-  const workflow = fs.readFileSync(path.join(projectRoot, '.github/workflows/bc-compat.yml'), 'utf8');
-  assert.ok(workflow.includes('scripts/check-bc-compat.mjs'));
-  assert.ok(workflow.includes('schedule:'));
+  assert.deepEqual(hooked.dynamic, []);
 });

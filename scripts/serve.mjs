@@ -7,6 +7,8 @@ const identityPath = '/__responsive_preview';
 const staticRoutes = {
   '/': ['dev/preview.html', 'text/html'],
   '/preview.js': ['dev/preview.js', 'text/javascript'],
+  // The real game provides ModSDK itself; the offline preview serves the same version from node_modules.
+  '/bcmodsdk.js': ['node_modules/bondage-club-mod-sdk/dist/bcmodsdk.js', 'text/javascript'],
   '/loader.user.js': ['loader.user.js', 'text/javascript'],
   '/loader.local.user.js': ['loader.local.user.js', 'text/javascript'],
 };
