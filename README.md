@@ -14,6 +14,26 @@
 - **其他插件管理器**：直接載入上述 `main.js`（一般 `<script>` 即可，它會以相對路徑載入同目錄的 `app-<hash>.js`）。`dist/` 不提交進倉庫，所以沒有 jsDelivr 的 `gh/...@main/dist` 可用。
 - **本機測試版**：見下方[本地測試](#本地測試)。請勿和正式版同時開啟。
 
+### 書籤安裝
+
+新增一個書籤，把下面整行貼到「網址」欄位；進入 BC 後點一下該書籤即可載入（重新整理後需再點一次）。
+
+```javascript
+javascript:(function(){var s=document.createElement('script');s.src='https://awdrrawd.github.io/BC-Responsive/dist/main.js?v='+Date.now();document.head.appendChild(s);})();
+```
+
+### 瀏覽器控制台
+
+進入 BC 後按 F12 → Console，貼上下方程式碼。
+
+```javascript
+(function () {
+  const s = document.createElement('script');
+  s.src = 'https://awdrrawd.github.io/BC-Responsive/dist/main.js?v=' + Date.now();
+  document.head.appendChild(s);
+})();
+```
+
 載入後在偏好設定內開啟 **Responsive_Liko**。新安裝預設停用，先匯入／建立人格，再啟用。舊版 Responsive 請先停用，避免兩份回覆引擎重複發送。
 
 ModSDK 不打包在插件內，使用 BC 本身載入的 `Scripts/lib/bcmodsdk.min.js`（`window.bcModSdk`，1.2.0）。插件若比它早執行，會先等待 SDK 出現再啟動。
