@@ -1,14 +1,21 @@
 // ==UserScript==
-// @name 本地測試 - Responsive
-// @namespace https://github.com/awdrrawd/BC-Responsive
-// @version 0.1.0
-// @description Load the local development build of Responsive_Liko
-// @homepageURL https://github.com/awdrrawd/BC-Responsive
-// @include      /^https:\/\/(www\.)?bondage(projects\.elementfx|-(europe|asia))\.com\/.*/
+// @name         本地測試 - Responsive
+// @namespace    https://github.com/awdrrawd/BC-Responsive
+// @version      0.1.1
+// @description  Load the local development build of Responsive_Liko
 // @icon         https://raw.githubusercontent.com/awdrrawd/liko-tool-Image-storage/refs/heads/main/Images/LOGO_2.png
-// @grant none
+// @homepageURL  https://github.com/awdrrawd/BC-Responsive
+// @supportURL   https://github.com/awdrrawd/BC-Responsive/issues
+// @downloadURL  https://awdrrawd.github.io/BC-Responsive/loader.local.user.js
+// @updateURL    https://awdrrawd.github.io/BC-Responsive/loader.local.user.js
+// @match        https://*.bondageprojects.elementfx.com/R*/BondageClub/
+// @match        https://*.bondage-europe.com/R*/BondageClub/
+// @match        https://*.bondageeurope.com/R*/BondageClub/
+// @match        https://*.bondage-asia.com/club/R*/
+// @exclude      *://*/*changelog.html*
+// @run-at       document-end
+// @grant        none
 // @noframes
-// @run-at document-end
 // ==/UserScript==
 
 (() => {

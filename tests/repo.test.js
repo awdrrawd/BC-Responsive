@@ -17,7 +17,7 @@ test('the Pages workflow publishes the exact path the production loader requests
     'static.yml must stage dist/ under the loader URL path, or installed loaders break',
   );
   assert.ok(workflow.includes('loader.user.js'), 'the loader is published so @updateURL works');
-  assert.ok(loader.includes('@updateURL https://awdrrawd.github.io/BC-Responsive/loader.user.js'));
+  assert.match(loader, /@updateURL\s+https:\/\/awdrrawd\.github\.io\/BC-Responsive\/loader\.user\.js/);
 });
 
 test('dependency licenses ship with the repo and are published with the site', () => {

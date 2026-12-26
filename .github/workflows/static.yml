@@ -58,6 +58,7 @@ jobs:
           cp -r licenses _site/licenses
           cp -r assets _site/assets
           cp loader.user.js _site/loader.user.js
+          cp loader.local.user.js _site/loader.local.user.js
           touch _site/.nojekyll
 
       - name: Configure Pages

@@ -14,6 +14,26 @@ Repository: <https://github.com/awdrrawd/BC-Responsive>. Source, build scripts a
 - **Other plugin managers**: load that `main.js` directly (a plain `<script>` works; it loads `app-<hash>.js` from the same directory). `dist/` is not in the repository, so there is no jsDelivr `gh/...@main/dist` URL.
 - **Local build**: see [Local testing](#local-testing). Do not run it alongside the release build.
 
+### Bookmarklet
+
+Create a bookmark and paste the whole line below into its URL field. Click it once BC is open (click again after a reload).
+
+```javascript
+javascript:(function(){var s=document.createElement('script');s.src='https://awdrrawd.github.io/BC-Responsive/dist/main.js?v='+Date.now();document.head.appendChild(s);})();
+```
+
+### Browser console
+
+In BC, press F12 → Console and paste the code below.
+
+```javascript
+(function () {
+  const s = document.createElement('script');
+  s.src = 'https://awdrrawd.github.io/BC-Responsive/dist/main.js?v=' + Date.now();
+  document.head.appendChild(s);
+})();
+```
+
 After loading, open **Responsive_Liko** in the game preferences. New installs are disabled: import or create a persona first, then enable. Disable the old Responsive plugin first so two reply engines do not both send messages.
 
 ModSDK is not bundled. The plugin uses the copy BC loads itself, `Scripts/lib/bcmodsdk.min.js` (`window.bcModSdk`, 1.2.0). If the plugin runs before it, it waits for the SDK before starting.
